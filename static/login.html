@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>登录 · Deployly</title>
+  <link rel="stylesheet" href="/style.css" />
+  <style>
+    .login-wrap {
+      min-height: 100vh; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 24px;
+      position: relative; z-index: 1;
+    }
+    .login-wrap .brand { margin-bottom: 28px; }
+    .login-card {
+      width: 100%; max-width: 420px; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 20px;
+      padding: 34px; backdrop-filter: blur(14px);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
+    }
+    .login-card h1 { font-size: 30px; margin: 0 0 8px; letter-spacing: -1px; text-align: left; }
+    .login-card > p { color: var(--muted); font-size: 13px; margin: 0 0 26px; line-height: 1.7; }
+    .login-card form { display: flex; flex-direction: column; gap: 12px; }
+    .login-card input {
+      width: 100%; background: rgba(0, 0, 0, 0.28); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px 14px; color: var(--text);
+      font-size: 14px; outline: none;
+    }
+    .login-card input:focus { border-color: var(--accent); }
+    .login-card .btn { width: 100%; margin-top: 6px; padding: 13px; font-size: 15px; }
+    .login-hint {
+      margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border);
+      color: var(--muted); font-size: 12px; line-height: 1.7; text-align: center;
+    }
+    .login-hint b { color: #b9c2ff; font-weight: 600; }
+    .login-browse {
+      display: block; margin-top: 14px; text-align: center;
+      color: #6fc2a8; font-size: 12px; text-decoration: none;
+    }
+    .login-browse:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="glow glow-a"></div>
+  <div class="glow glow-b"></div>
+
+  <div class="login-wrap">
+    <a class="brand" href="/login">
+      <span class="logo">D</span>
+      <span class="brand-name">Deployly</span>
+    </a>
+
+    <div class="login-card">
+      <h1>登录</h1>
+      <p>只有登录后的用户才能上传和部署网站。本平台不开放自助注册。</p>
+      <form id="loginForm">
+        <input id="username" name="username" placeholder="用户名" autocomplete="username" required />
+        <input id="password" name="password" type="password" placeholder="密码" autocomplete="current-password" required />
+        <div class="error" id="loginError" hidden></div>
+        <button class="btn" type="submit">登录</button>
+      </form>
+      <div class="login-hint">账号由管理员创建。<br />如需账号，请联系 <b>管理员</b>。</div>
+      <a class="login-browse" href="/explore">先逛逛公开项目 →</a>
+    </div>
+  </div>
+
+  <script src="/login.js"></script>
+</body>
+</html>

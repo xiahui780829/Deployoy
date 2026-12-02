@@ -1,0 +1,522 @@
+"""Deployly — 上传即部署的静态站点托管服务（含登录与管理员管理）。"""
+
+import hashlib
+import hmac
+import io
+import json
+import os
+import secrets
+import shutil
+import time
+import uuid
+import zipfile
+from datetime import datetime
+from pathlib import Path
+
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+
+ROOT = Path(__file__).resolve().parent
+DEPLOY_DIR = ROOT / "deployments"
+STATIC_DIR = ROOT / "static"
+DATA_DIR = ROOT / "data"
+REGISTRY = DEPLOY_DIR / "registry.json"
+USERS_FILE = DATA_DIR / "users.json"
+SESSIONS_FILE = DATA_DIR / "sessions.json"
+
+for directory in (DEPLOY_DIR, STATIC_DIR, DATA_DIR):
+    directory.mkdir(exist_ok=True)
+
+MAX_UPLOAD_BYTES = 50 * 1024 * 1024
+MAX_UNPACK_BYTES = 150 * 1024 * 1024
+MAX_FILE_COUNT = 800
+COOKIE_NAME = "deployly_session"
+SESSION_TTL = 7 * 24 * 3600
+
+# 初始管理员账号：可用环境变量覆盖，首次启动时自动创建
+ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin")
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin123")
+
+app = FastAPI(title="Deployly", docs_url=None, redoc_url=None)
+
+
+# ---------------------------------------------------------------------------
+# JSON 存储
+# ---------------------------------------------------------------------------
+def load_json(path, default):
+    if not path.exists():
+        return default
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, (list, dict)) else default
+    except Exception:
+        return default
+
+
+def save_json(path, data):
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def load_registry():
+    return load_json(REGISTRY, [])
+
+
+def save_registry(entries):
+    save_json(REGISTRY, entries)
+
+
+# ---------------------------------------------------------------------------
+# 密码与会话
+# ---------------------------------------------------------------------------
+def hash_password(password, salt=None):
+    salt = salt or secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac(
+        "sha256", password.encode("utf-8"), bytes.fromhex(salt), 120000
+    ).hex()
+    return salt, digest
+
+
+def verify_password(password, salt, digest):
+    _, candidate = hash_password(password, salt)
+    return hmac.compare_digest(candidate, digest)
+
+
+def init_auth():
+    """首次启动时创建管理员，并给历史站点补上归属。"""
+    users = load_json(USERS_FILE, [])
+    if not any(u["username"] == ADMIN_USERNAME for u in users):
+        salt, digest = hash_password(ADMIN_PASSWORD)
+        users.append(
+            {
+                "username": ADMIN_USERNAME,
+                "role": "admin",
+                "salt": salt,
+                "password_hash": digest,
+                "created_at": datetime.now().isoformat(timespec="seconds"),
+            }
+        )
+        save_json(USERS_FILE, users)
+
+    entries = load_registry()
+    changed = False
+    for entry in entries:
+        if not entry.get("owner"):
+            entry["owner"] = ADMIN_USERNAME
+            changed = True
+    if changed:
+        save_registry(entries)
+
+
+def get_current_user(request: Request):
+    token = request.cookies.get(COOKIE_NAME)
+    if not token:
+        return None
+    sessions = load_json(SESSIONS_FILE, {})
+    info = sessions.get(token)
+    if not info:
+        return None
+    if time.time() - info.get("ts", 0) > SESSION_TTL:
+        sessions.pop(token, None)
+        save_json(SESSIONS_FILE, sessions)
+        return None
+    users = load_json(USERS_FILE, [])
+    user = next((u for u in users if u["username"] == info.get("username")), None)
+    if not user:
+        return None
+    return {"username": user["username"], "role": user["role"]}
+
+
+def require_user(request: Request):
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(401, "请先登录")
+    return user
+
+
+def require_admin(request: Request):
+    user = require_user(request)
+    if user["role"] != "admin":
+        raise HTTPException(403, "需要管理员权限")
+    return user
+
+
+init_auth()
+
+
+# ---------------------------------------------------------------------------
+# 登录 / 账户
+# ---------------------------------------------------------------------------
+@app.post("/api/login")
+def login(username: str = Form(...), password: str = Form(...)):
+    users = load_json(USERS_FILE, [])
+    user = next((u for u in users if u["username"] == username.strip()), None)
+    if not user or not verify_password(password, user["salt"], user["password_hash"]):
+        raise HTTPException(401, "用户名或密码错误")
+
+    token = secrets.token_urlsafe(32)
+    sessions = load_json(SESSIONS_FILE, {})
+    sessions[token] = {"username": user["username"], "ts": time.time()}
+    save_json(SESSIONS_FILE, sessions)
+
+    response = JSONResponse({"username": user["username"], "role": user["role"]})
+    response.set_cookie(
+        COOKIE_NAME,
+        token,
+        httponly=True,
+        samesite="lax",
+        max_age=SESSION_TTL,
+        path="/",
+    )
+    return response
+
+
+@app.post("/api/logout")
+def logout(request: Request):
+    token = request.cookies.get(COOKIE_NAME)
+    sessions = load_json(SESSIONS_FILE, {})
+    if token:
+        sessions.pop(token, None)
+    save_json(SESSIONS_FILE, sessions)
+    response = JSONResponse({"ok": True})
+    response.delete_cookie(COOKIE_NAME, path="/")
+    return response
+
+
+@app.get("/api/me")
+def me(request: Request):
+    user = get_current_user(request)
+    if not user:
+        raise HTTPException(401, "未登录")
+    return user
+
+
+@app.post("/api/change-password")
+def change_password(
+    old_password: str = Form(...),
+    new_password: str = Form(...),
+    user=Depends(require_user),
+):
+    if len(new_password) < 6:
+        raise HTTPException(400, "新密码至少 6 位")
+    users = load_json(USERS_FILE, [])
+    target = next((u for u in users if u["username"] == user["username"]), None)
+    if not target or not verify_password(
+        old_password, target["salt"], target["password_hash"]
+    ):
+        raise HTTPException(400, "当前密码错误")
+    salt, digest = hash_password(new_password)
+    target["salt"] = salt
+    target["password_hash"] = digest
+    save_json(USERS_FILE, users)
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
+# 管理员：用户管理
+# ---------------------------------------------------------------------------
+@app.get("/api/users")
+def list_users(admin=Depends(require_admin)):
+    users = load_json(USERS_FILE, [])
+    return [
+        {
+            "username": u["username"],
+            "role": u["role"],
+            "created_at": u.get("created_at", ""),
+        }
+        for u in users
+    ]
+
+
+@app.post("/api/users")
+def create_user(
+    username: str = Form(...),
+    password: str = Form(...),
+    role: str = Form("user"),
+    admin=Depends(require_admin),
+):
+    username = username.strip()
+    if not 1 <= len(username) <= 32:
+        raise HTTPException(400, "用户名长度需在 1-32 位之间")
+    if len(password) < 6:
+        raise HTTPException(400, "密码至少 6 位")
+    if role not in ("user", "admin"):
+        raise HTTPException(400, "角色无效")
+
+    users = load_json(USERS_FILE, [])
+    if any(u["username"] == username for u in users):
+        raise HTTPException(400, "用户名已存在")
+
+    salt, digest = hash_password(password)
+    users.append(
+        {
+            "username": username,
+            "role": role,
+            "salt": salt,
+            "password_hash": digest,
+            "created_at": datetime.now().isoformat(timespec="seconds"),
+        }
+    )
+    save_json(USERS_FILE, users)
+    return {"username": username, "role": role}
+
+
+@app.delete("/api/users/{username}")
+def delete_user(username: str, admin=Depends(require_admin)):
+    if username == admin["username"]:
+        raise HTTPException(400, "不能删除当前登录的账号")
+    users = load_json(USERS_FILE, [])
+    target = next((u for u in users if u["username"] == username), None)
+    if not target:
+        raise HTTPException(404, "用户不存在")
+    if target["role"] == "admin" and sum(
+        1 for u in users if u["role"] == "admin"
+    ) <= 1:
+        raise HTTPException(400, "不能删除最后一个管理员")
+
+    save_json(USERS_FILE, [u for u in users if u["username"] != username])
+    sessions = load_json(SESSIONS_FILE, {})
+    for token, info in list(sessions.items()):
+        if info.get("username") == username:
+            sessions.pop(token, None)
+    save_json(SESSIONS_FILE, sessions)
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
+# 工具函数
+# ---------------------------------------------------------------------------
+def safe_rel(name: str) -> str:
+    name = (name or "").replace("\\", "/")
+    parts = []
+    for part in name.split("/"):
+        if part in ("", ".", "..") or "\x00" in part:
+            continue
+        parts.append(part)
+    return "/".join(parts)
+
+
+def is_ignored(rel: str) -> bool:
+    low = rel.lower()
+    return (
+        low.startswith("__macosx/")
+        or low.endswith("/.ds_store")
+        or low == ".ds_store"
+        or "/thumbs.db" in low
+    )
+
+
+def find_site_root(base: Path) -> Path:
+    if (base / "index.html").exists():
+        return base
+    candidates = []
+    for child in base.iterdir():
+        if child.is_dir() and not child.name.startswith("."):
+            if (child / "index.html").exists():
+                candidates.append(child)
+    return candidates[0] if len(candidates) == 1 else base
+
+
+def count_files(base: Path):
+    files = [p for p in base.rglob("*") if p.is_file()]
+    return len(files), sum(p.stat().st_size for p in files)
+
+
+# ---------------------------------------------------------------------------
+# 站点 API（需登录）
+# ---------------------------------------------------------------------------
+@app.post("/api/upload")
+async def upload(
+    request: Request,
+    file: UploadFile = File(...),
+    name: str = Form(""),
+    description: str = Form(""),
+    user=Depends(require_user),
+):
+    payload = await file.read()
+    if not payload:
+        raise HTTPException(400, "文件为空")
+    if len(payload) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "文件过大，压缩包最大 50MB")
+
+    site_id = uuid.uuid4().hex[:10]
+    target = DEPLOY_DIR / site_id
+    target.mkdir(parents=True, exist_ok=True)
+
+    filename = file.filename or "index.html"
+    try:
+        if filename.lower().endswith(".zip"):
+            with zipfile.ZipFile(io.BytesIO(payload)) as zf:
+                members = [m for m in zf.infolist() if not m.is_dir()]
+                if len(members) > MAX_FILE_COUNT:
+                    raise HTTPException(413, f"文件数量过多（上限 {MAX_FILE_COUNT}）")
+                if sum(m.file_size for m in members) > MAX_UNPACK_BYTES:
+                    raise HTTPException(413, "解压后内容过大（上限 150MB）")
+                written = 0
+                for member in members:
+                    rel = safe_rel(member.filename)
+                    if not rel or is_ignored(rel):
+                        continue
+                    out = target / rel
+                    out.parent.mkdir(parents=True, exist_ok=True)
+                    with zf.open(member) as src, open(out, "wb") as dst:
+                        shutil.copyfileobj(src, dst)
+                    written += 1
+                if written == 0:
+                    raise HTTPException(400, "压缩包内没有可用文件")
+        else:
+            single = filename.lower().endswith((".html", ".htm"))
+            rel = safe_rel(filename) or "index.html"
+            if single and "/" not in rel:
+                rel = "index.html"
+            out = target / rel
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_bytes(payload)
+    except zipfile.BadZipFile:
+        shutil.rmtree(target, ignore_errors=True)
+        raise HTTPException(400, "无法识别的 zip 文件")
+    except HTTPException:
+        shutil.rmtree(target, ignore_errors=True)
+        raise
+    except Exception as exc:
+        shutil.rmtree(target, ignore_errors=True)
+        raise HTTPException(400, f"处理文件失败：{exc}")
+
+    root = find_site_root(target)
+    rel_root = str(root.relative_to(target)) if root != target else ""
+    file_count, total_size = count_files(target)
+
+    entry = {
+        "id": site_id,
+        "name": (name or "").strip() or Path(filename).stem or "未命名站点",
+        "description": (description or "").strip(),
+        "owner": user["username"],
+        "created_at": datetime.now().isoformat(timespec="seconds"),
+        "file_count": file_count,
+        "size": total_size,
+        "root": rel_root,
+        "has_index": (root / "index.html").exists(),
+        "source": filename,
+    }
+    entries = load_registry()
+    entries.insert(0, entry)
+    save_registry(entries)
+    return entry
+
+
+@app.get("/api/sites")
+def list_sites(user=Depends(require_user)):
+    entries = load_registry()
+    if user["role"] != "admin":
+        entries = [e for e in entries if e.get("owner") == user["username"]]
+    return entries
+
+
+@app.delete("/api/sites/{site_id}")
+def delete_site(site_id: str, user=Depends(require_user)):
+    entries = load_registry()
+    entry = next((e for e in entries if e.get("id") == site_id), None)
+    if not entry:
+        raise HTTPException(404, "站点不存在")
+    if user["role"] != "admin" and entry.get("owner") != user["username"]:
+        raise HTTPException(403, "无权删除此站点")
+    shutil.rmtree(DEPLOY_DIR / site_id, ignore_errors=True)
+    save_registry([e for e in entries if e.get("id") != site_id])
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
+# 部署站点公开访问（上传需要登录，网站本身公开可访问）
+# ---------------------------------------------------------------------------
+@app.get("/sites/{site_id}")
+def site_root_redirect(site_id: str):
+    return RedirectResponse(f"/sites/{site_id}/", status_code=307)
+
+
+@app.get("/sites/{site_id}/{path:path}")
+def serve_site(site_id: str, path: str = ""):
+    entry = next((e for e in load_registry() if e.get("id") == site_id), None)
+    if not entry:
+        raise HTTPException(404, "站点不存在")
+
+    base = DEPLOY_DIR / site_id / entry.get("root", "")
+    if not base.exists():
+        raise HTTPException(404, "站点文件已丢失")
+
+    rel = safe_rel(path)
+    if not rel or rel.endswith("/"):
+        rel = (rel + "index.html") if rel else "index.html"
+
+    target = base / rel
+    if not target.is_file():
+        if (base / "index.html").exists() and "." not in rel.split("/")[-1]:
+            target = base / "index.html"
+        else:
+            raise HTTPException(404, "文件不存在")
+
+    return FileResponse(target)
+
+
+# ---------------------------------------------------------------------------
+# 公开浏览接口（无需登录）
+# ---------------------------------------------------------------------------
+@app.get("/api/public/sites")
+def public_sites():
+    result = []
+    for entry in load_registry():
+        description = (entry.get("description") or "").strip()
+        if not description:
+            description = (
+                f"由 {entry.get('owner', '匿名')} 上传的网页项目 · "
+                f"{entry.get('file_count', 0)} 个文件"
+            )
+        result.append(
+            {
+                "id": entry.get("id", ""),
+                "name": entry.get("name", "未命名项目"),
+                "description": description,
+                "owner": entry.get("owner", ""),
+                "created_at": entry.get("created_at", ""),
+            }
+        )
+    return result
+
+
+# ---------------------------------------------------------------------------
+# 页面路由（放在静态挂载之前）
+# ---------------------------------------------------------------------------
+@app.get("/favicon.ico")
+def favicon():
+    return HTMLResponse("", status_code=204)
+
+
+@app.get("/login")
+def login_page():
+    return FileResponse(STATIC_DIR / "login.html")
+
+
+@app.get("/explore")
+def explore_page():
+    return FileResponse(STATIC_DIR / "gallery.html")
+
+
+@app.get("/dashboard")
+def dashboard_page(request: Request):
+    if not get_current_user(request):
+        return RedirectResponse("/login", status_code=302)
+    return FileResponse(STATIC_DIR / "index.html")
+
+
+@app.get("/")
+def index_page():
+    return FileResponse(STATIC_DIR / "gallery.html")
+
+
+app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="frontend")
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    port = int(os.environ.get("PORT", "3000"))
+    uvicorn.run(app, host="0.0.0.0", port=port)
