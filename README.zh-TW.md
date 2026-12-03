@@ -2,8 +2,6 @@
 
 一個「上傳即部署」的靜態網站託管平台：登入使用者上傳 ZIP 或 HTML 檔案，系統自動解包並產生可直接存取的網址；訪客則可在首頁瀏覽所有人发布的項目。
 
-公開瀏覽頁的樣式參考了 [games.rexwen.cc.cd](https://games.rexwen.cc.cd)。
-
 **語言 / Language：** [简体中文](README.md) · [繁體中文](README.zh-TW.md) · [English](README.en.md)
 
 ## 功能
