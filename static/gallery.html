@@ -5,19 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>projects · 网页项目合集</title>
 <link rel="stylesheet" href="/gallery.css" />
+<link rel="stylesheet" href="/i18n.css" />
 </head>
 <body>
   <nav class="nav">
-    <a href="/dashboard" id="navLink">登录</a>
+    <button class="lang-btn" data-i18n-toggle type="button">EN</button>
+    <a href="/dashboard" id="navLink" data-i18n="navLogin">登录</a>
   </nav>
 
   <main>
-    <h1>projects</h1>
-    <p class="sub">大家做的网页项目 · 点进去看看</p>
+    <h1 data-i18n="galleryTitle">projects</h1>
+    <p class="sub" data-i18n="gallerySub">大家做的网页项目 · 点进去看看</p>
     <div id="list"></div>
-    <div class="empty" id="empty" hidden>还没有人上传项目</div>
+    <div class="empty" id="empty" hidden data-i18n="galleryEmpty">还没有人上传项目</div>
   </main>
 
+  <script src="/i18n.js"></script>
   <script src="/gallery.js"></script>
 </body>
 </html>

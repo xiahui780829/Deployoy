@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>登录 · Deployly</title>
   <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/i18n.css" />
   <style>
     .login-wrap {
       min-height: 100vh; display: flex; flex-direction: column;
@@ -17,7 +18,9 @@
       border: 1px solid var(--border); border-radius: 20px;
       padding: 34px; backdrop-filter: blur(14px);
       box-shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
+      position: relative;
     }
+    .login-card .lang-btn { position: absolute; top: 16px; right: 16px; }
     .login-card h1 { font-size: 30px; margin: 0 0 8px; letter-spacing: -1px; text-align: left; }
     .login-card > p { color: var(--muted); font-size: 13px; margin: 0 0 26px; line-height: 1.7; }
     .login-card form { display: flex; flex-direction: column; gap: 12px; }
@@ -51,19 +54,24 @@
     </a>
 
     <div class="login-card">
-      <h1>登录</h1>
-      <p>只有登录后的用户才能上传和部署网站。本平台不开放自助注册。</p>
+      <button class="lang-btn" data-i18n-toggle type="button">EN</button>
+      <h1 data-i18n="loginTitle">登录</h1>
+      <p data-i18n="loginDesc">只有登录后的用户才能上传和部署网站。本平台不开放自助注册。</p>
       <form id="loginForm">
-        <input id="username" name="username" placeholder="用户名" autocomplete="username" required />
-        <input id="password" name="password" type="password" placeholder="密码" autocomplete="current-password" required />
+        <input id="username" name="username" data-i18n-ph="username" placeholder="用户名" autocomplete="username" required />
+        <input id="password" name="password" type="password" data-i18n-ph="password" placeholder="密码" autocomplete="current-password" required />
         <div class="error" id="loginError" hidden></div>
-        <button class="btn" type="submit">登录</button>
+        <button class="btn" type="submit" data-i18n="loginBtn">登录</button>
       </form>
-      <div class="login-hint">账号由管理员创建。<br />如需账号，请联系 <b>管理员</b>。</div>
-      <a class="login-browse" href="/explore">先逛逛公开项目 →</a>
+      <div class="login-hint">
+        <span data-i18n="loginHint">账号由管理员创建。</span><br />
+        <span data-i18n="needAccount">如需账号，请联系</span> <b data-i18n="admin">管理员</b>。
+      </div>
+      <a class="login-browse" href="/explore" data-i18n="browsePublic">先逛逛公开项目 →</a>
     </div>
   </div>
 
+  <script src="/i18n.js"></script>
   <script src="/login.js"></script>
 </body>
 </html>
