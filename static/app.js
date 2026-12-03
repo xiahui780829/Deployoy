@@ -172,7 +172,8 @@ function formatSize(bytes) {
 }
 function formatTime(iso) {
   const d = new Date(iso.replace("T", " "));
-  return isNaN(d) ? iso : d.toLocaleString(getLang() === "zh" ? "zh-CN" : "en-US", { hour12: false });
+  const locale = getLang() === "en" ? "en-US" : getLang() === "zh-TW" ? "zh-TW" : "zh-CN";
+  return isNaN(d) ? iso : d.toLocaleString(locale, { hour12: false });
 }
 
 function renderSites() {

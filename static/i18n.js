@@ -1,7 +1,8 @@
 (function () {
   const DICT = {
     zh: {
-      langToggle: "EN",
+      langToggle: "简体",
+      langTitle: "点击切换语言（简体 → 繁體 → English）",
       // 公开浏览页
       galleryTitle: "projects",
       gallerySub: "大家做的网页项目 · 点进去看看",
@@ -84,8 +85,94 @@
       deleteFailed: "删除失败",
       changeFailed: "修改失败",
     },
+    "zh-TW": {
+      langToggle: "繁體",
+      langTitle: "點擊切換語言（繁體 → English → 简体）",
+      // 公开浏览页
+      galleryTitle: "projects",
+      gallerySub: "大家做的網頁專案 · 點進去看看",
+      navLogin: "登入",
+      navDashboard: "管理後台",
+      galleryEmpty: "還沒有人上傳專案",
+      enter: "進入 →",
+      autoDesc: "由 {owner} 上傳的網頁專案 · {count}",
+      // 登录页
+      loginTitle: "登入",
+      loginDesc: "只有登入後的使用者才能上傳和部署網站。本平台不開放自助註冊。",
+      username: "使用者名稱",
+      password: "密碼",
+      loginBtn: "登入",
+      loggingIn: "登入中…",
+      loginHint: "帳號由管理員建立。",
+      needAccount: "如需帳號，請聯絡",
+      admin: "管理員",
+      adminRole: "管理員",
+      browsePublic: "先逛逛公開專案 →",
+      networkError: "網路錯誤，請稍後再試",
+      loginFailed: "登入失敗",
+      // 管理后台
+      browse: "逛逛廣場",
+      user: "使用者",
+      logout: "登出",
+      eyebrow: "無需設定 · 秒級部署",
+      hero1: "把專案拖進來",
+      hero2: "連結馬上就能用",
+      heroSub: "上傳一個 ZIP 壓縮檔或單一 HTML 檔案，系統會自動解壓縮、部署，並產生一個可直接存取的網址。",
+      heroSubShort: "本機靜態網站部署服務",
+      dropTitle: "拖曳專案到此處",
+      dropDesc: "支援 .zip 壓縮檔或單一 .html 檔案，最大 50MB",
+      siteNamePh: "網站名稱（選填，預設為檔案名稱）",
+      siteDescPh: "專案簡介（選填，會顯示在公開瀏覽頁）",
+      pickFile: "選擇檔案",
+      dropHint: "放開滑鼠即可上傳",
+      uploading: "正在上傳…",
+      deploySuccess: "部署成功！你的網站已經上線",
+      copyLink: "複製連結",
+      copied: "已複製 ✓",
+      visitSite: "造訪網站 ↗",
+      sitesTitle: "已部署的網站",
+      sitesDescAdmin: "管理員視角：可以看到所有使用者上傳的網站。",
+      sitesDescUser: "這裡只顯示你自己上傳的網站。",
+      emptySites: "還沒有網站，上傳第一個專案吧",
+      adminTitle: "使用者管理",
+      adminDesc: "只有管理員建立的帳號才能登入。一般使用者只能看到自己的網站。",
+      siteCount: "個網站",
+      userCount: "個使用者",
+      createAccount: "建立帳號",
+      usernamePh: "例如：zhangsan",
+      passwordPh: "至少 6 位",
+      role: "角色",
+      normalUser: "一般使用者",
+      created: "帳號建立成功",
+      accountList: "帳號列表",
+      currentAccount: "目前帳號",
+      delete: "刪除",
+      settingsTitle: "帳戶設定",
+      settingsDesc: "修改自己的登入密碼，修改後目前工作階段仍然有效。",
+      currentPw: "目前密碼",
+      newPw: "新密碼",
+      changePw: "修改密碼",
+      pwChanged: "密碼修改成功",
+      visit: "造訪",
+      copy: "複製",
+      files: "個檔案",
+      file: "個檔案",
+      preview: "即時預覽",
+      noIndex: "無首頁",
+      confirmDeleteSite: "確定刪除「{name}」嗎？此操作無法復原。",
+      confirmDeleteUser: "確定刪除使用者「{name}」嗎？",
+      errFileType: "請選擇 .zip 壓縮檔或 .html 檔案",
+      errTooLarge: "檔案超過 50MB 上限",
+      errUpload: "上傳失敗",
+      errNetwork: "網路錯誤，上傳失敗",
+      copyPrompt: "複製下面的連結：",
+      createFailed: "建立失敗",
+      deleteFailed: "刪除失敗",
+      changeFailed: "修改失敗",
+    },
     en: {
-      langToggle: "中文",
+      langToggle: "EN",
+      langTitle: "Click to switch language (English → 简体 → 繁體)",
       galleryTitle: "projects",
       gallerySub: "Web projects by everyone · click to explore",
       navLogin: "Log in",
@@ -167,13 +254,14 @@
     },
   };
 
+  const LANGS = ["zh", "zh-TW", "en"];
   const STORAGE_KEY = "deployly_lang";
   let lang = localStorage.getItem(STORAGE_KEY) || "zh";
   if (!DICT[lang]) lang = "zh";
 
   function t(key, vars) {
     let value = (DICT[lang] || DICT.zh)[key];
-    if (value === undefined) value = (DICT.zh)[key] !== undefined ? DICT.zh[key] : key;
+    if (value === undefined) value = DICT.zh[key] !== undefined ? DICT.zh[key] : key;
     if (vars) {
       Object.keys(vars).forEach((k) => {
         value = value.replaceAll("{" + k + "}", vars[k]);
@@ -192,12 +280,14 @@
     });
     scope.querySelectorAll("[data-i18n-toggle]").forEach((el) => {
       el.textContent = t("langToggle");
+      el.title = t("langTitle");
     });
-    document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+    document.documentElement.lang =
+      lang === "zh" ? "zh-CN" : lang === "zh-TW" ? "zh-TW" : "en";
   }
 
   function setLang(next) {
-    lang = next === "en" ? "en" : "zh";
+    lang = DICT[next] ? next : "zh";
     localStorage.setItem(STORAGE_KEY, lang);
     apply();
     document.dispatchEvent(new CustomEvent("deployly:langchange", { detail: lang }));
@@ -211,7 +301,7 @@
     apply();
     document.querySelectorAll("[data-i18n-toggle]").forEach((el) => {
       el.addEventListener("click", function () {
-        setLang(lang === "zh" ? "en" : "zh");
+        setLang(LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]);
       });
     });
   });
