@@ -2,8 +2,6 @@
 
 An "upload and deploy" static site hosting platform: signed-in users upload a ZIP or HTML file, the system unpacks it and generates a publicly accessible URL, while visitors browse everyone's projects from the homepage.
 
-The public gallery is styled after [games.rexwen.cc.cd](https://games.rexwen.cc.cd).
-
 **Language:** [简体中文](README.md) · [繁體中文](README.zh-TW.md) · [English](README.en.md)
 
 ## Features
