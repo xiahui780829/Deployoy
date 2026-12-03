@@ -3,6 +3,7 @@
     zh: {
       langToggle: "简体",
       langTitle: "点击切换语言（简体 → 繁體 → English）",
+      langMenuTitle: "切换语言",
       // 公开浏览页
       galleryTitle: "projects",
       gallerySub: "大家做的网页项目 · 点进去看看",
@@ -88,6 +89,7 @@
     "zh-TW": {
       langToggle: "繁體",
       langTitle: "點擊切換語言（繁體 → English → 简体）",
+      langMenuTitle: "切換語言",
       // 公开浏览页
       galleryTitle: "projects",
       gallerySub: "大家做的網頁專案 · 點進去看看",
@@ -173,6 +175,7 @@
     en: {
       langToggle: "EN",
       langTitle: "Click to switch language (English → 简体 → 繁體)",
+      langMenuTitle: "Language",
       galleryTitle: "projects",
       gallerySub: "Web projects by everyone · click to explore",
       navLogin: "Log in",
@@ -255,6 +258,17 @@
   };
 
   const LANGS = ["zh", "zh-TW", "en"];
+  const LANG_LABELS = {
+    zh: "简体中文",
+    "zh-TW": "繁體中文",
+    en: "English",
+  };
+  const GLOBE_ICON =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" ' +
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<circle cx="12" cy="12" r="9"></circle>' +
+    '<path d="M3 12h18M12 3c2.6 2.7 4 6.1 4 9s-1.4 6.3-4 9c-2.6-2.7-4-6.1-4-9s1.4-6.3 4-9z"></path>' +
+    '</svg>';
   const STORAGE_KEY = "deployly_lang";
   let lang = localStorage.getItem(STORAGE_KEY) || "zh";
   if (!DICT[lang]) lang = "zh";
@@ -279,8 +293,15 @@
       el.placeholder = t(el.dataset.i18nPh);
     });
     scope.querySelectorAll("[data-i18n-toggle]").forEach((el) => {
-      el.textContent = t("langToggle");
-      el.title = t("langTitle");
+      el.title = t("langMenuTitle");
+      el.setAttribute("aria-label", t("langMenuTitle"));
+    });
+    scope.querySelectorAll(".lang-menu-item").forEach((el) => {
+      const active = el.dataset.lang === lang;
+      el.classList.toggle("active", active);
+      el.setAttribute("aria-selected", active ? "true" : "false");
+      if (active) el.setAttribute("aria-checked", "true");
+      else el.removeAttribute("aria-checked");
     });
     document.documentElement.lang =
       lang === "zh" ? "zh-CN" : lang === "zh-TW" ? "zh-TW" : "en";
@@ -297,12 +318,56 @@
     return lang;
   }
 
-  document.addEventListener("DOMContentLoaded", function () {
-    apply();
-    document.querySelectorAll("[data-i18n-toggle]").forEach((el) => {
-      el.addEventListener("click", function () {
-        setLang(LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]);
+  function closeMenus(except) {
+    document.querySelectorAll(".lang-menu").forEach((menu) => {
+      if (menu !== except) menu.hidden = true;
+    });
+  }
+
+  function buildMenu(trigger) {
+    if (trigger._langMenu) return;
+    trigger.innerHTML = GLOBE_ICON;
+
+    const wrap = document.createElement("div");
+    wrap.className = "lang-switcher";
+
+    const menu = document.createElement("div");
+    menu.className = "lang-menu";
+    menu.hidden = true;
+    menu.setAttribute("role", "listbox");
+    LANGS.forEach((code) => {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "lang-menu-item";
+      item.dataset.lang = code;
+      item.setAttribute("role", "option");
+      item.textContent = LANG_LABELS[code];
+      item.addEventListener("click", function (e) {
+        e.stopPropagation();
+        setLang(code);
+        menu.hidden = true;
       });
+      menu.appendChild(item);
+    });
+
+    trigger.addEventListener("click", function (e) {
+      e.stopPropagation();
+      const willOpen = menu.hidden;
+      closeMenus(menu);
+      menu.hidden = !willOpen;
+    });
+
+    trigger.parentNode.insertBefore(wrap, trigger);
+    wrap.appendChild(trigger);
+    wrap.appendChild(menu);
+    trigger._langMenu = menu;
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll("[data-i18n-toggle]").forEach(buildMenu);
+    apply();
+    document.addEventListener("click", function () {
+      closeMenus();
     });
   });
 
