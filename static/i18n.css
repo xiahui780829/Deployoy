@@ -70,3 +70,17 @@
 }
 
 .nav { gap: 14px; align-items: center; }
+
+
+/* ---------- 开源项目页脚 ---------- */
+.oss-footer { text-align: center; padding: 22px 16px 8px; position: relative; z-index: 1; }
+.oss-footer a {
+  display: inline-flex; align-items: center; gap: 7px;
+  color: #7b86ad; font-size: 12px; text-decoration: none;
+  padding: 7px 14px; border: 1px solid rgba(255,255,255,.09);
+  border-radius: 999px; background: rgba(255,255,255,.03);
+  transition: color .15s, border-color .15s, background .15s;
+}
+.oss-footer a:hover { color: #b9c2ff; border-color: rgba(185,194,255,.45); background: rgba(185,194,255,.07); }
+.oss-footer svg { width: 14px; height: 14px; fill: currentColor; flex: none; }
+.oss-footer .oss-arrow { font-size: 11px; opacity: .8; }

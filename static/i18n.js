@@ -128,6 +128,7 @@
       allSitesTitle: "全站站点",
       allSitesDesc: "所有用户上传的站点都在这里，管理员可编辑或删除。",
       deleted: "已删除",
+      openSourceLink: "本网站是开源项目 · 在 GitHub 查看源码",
     },
     "zh-TW": {
       langToggle: "繁體",
@@ -257,6 +258,7 @@
       allSitesTitle: "全站網站",
       allSitesDesc: "所有使用者上傳的網站都在這裡，管理員可編輯或刪除。",
       deleted: "已刪除",
+      openSourceLink: "本網站是開源專案 · 在 GitHub 查看原始碼",
     },
     en: {
       langToggle: "EN",
@@ -383,6 +385,7 @@
       allSitesTitle: "All sites",
       allSitesDesc: "Every site uploaded by all users, editable or deletable by admins.",
       deleted: "Deleted",
+      openSourceLink: "This site is open source · View source on GitHub",
     },
   };
 
