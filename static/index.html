@@ -20,7 +20,7 @@
       <a class="chip-btn" href="/explore" data-i18n="browse">逛逛广场</a>
       <button class="chip-btn lang-btn" data-i18n-toggle type="button">简体</button>
       <span class="user-chip" id="userChip"></span>
-      <button class="chip-btn" id="adminToggle" type="button" hidden data-i18n="adminTitle">用户管理</button>
+      <a class="chip-btn" id="adminLink" href="/admin" hidden data-i18n="navAdmin">后台管理</a>
       <button class="chip-btn" id="logoutBtn" type="button" data-i18n="logout">退出登录</button>
     </div>
   </header>
@@ -93,7 +93,7 @@
       <div class="section-head">
         <div>
           <h2 id="sitesTitle" data-i18n="sitesTitle">已部署的站点</h2>
-          <p id="sitesDesc">所有上传过的项目都在这里，随时可以访问或删除。</p>
+          <p id="sitesDesc" data-i18n="sitesDescCollab">这里显示你拥有的，以及被邀请协作的站点。</p>
         </div>
         <span class="counter" id="counter">0 个站点</span>
       </div>
@@ -101,35 +101,6 @@
       <div class="empty" id="empty" hidden>
         <div class="empty-icon">◇</div>
         <p data-i18n="emptySites">还没有站点，上传第一个项目吧</p>
-      </div>
-    </section>
-
-    <section class="admin-panel" id="adminPanel" hidden>
-      <div class="section-head">
-        <div>
-          <h2 data-i18n="adminTitle">用户管理</h2>
-          <p data-i18n="adminDesc">只有管理员创建的账号才能登录。普通用户只能看到自己的站点。</p>
-        </div>
-        <span class="counter" id="userCount">0 个用户</span>
-      </div>
-      <div class="admin-layout">
-        <form class="panel" id="createUserForm">
-          <h3 data-i18n="createAccount">创建账号</h3>
-          <label><span data-i18n="username">用户名</span><input id="newUsername" data-i18n-ph="usernamePh" maxlength="32" placeholder="例如：zhangsan" required /></label>
-          <label><span data-i18n="password">密码</span><input id="newPassword" data-i18n-ph="passwordPh" type="password" placeholder="至少 6 位" required /></label>
-          <label><span data-i18n="role">角色</span>
-            <select id="newRole">
-              <option value="user" data-i18n="normalUser">普通用户</option>
-              <option value="admin" data-i18n="admin">管理员</option>
-            </select>
-          </label>
-          <button class="btn" type="submit" data-i18n="createAccount">创建账号</button>
-          <div class="form-msg" id="createUserMsg"></div>
-        </form>
-        <div class="panel">
-          <h3 data-i18n="accountList">账号列表</h3>
-          <div class="user-list" id="userList"></div>
-        </div>
       </div>
     </section>
 

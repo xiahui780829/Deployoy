@@ -164,6 +164,15 @@ def site_permission(entry, user):
     return None
 
 
+def personal_permission(entry, user):
+    """个人工作台视角：只有所有者 / 协作者可见，管理员不特判。"""
+    if entry.get("owner") == user["username"]:
+        return "owner"
+    if user["username"] in (entry.get("collaborators") or []):
+        return "edit"
+    return None
+
+
 def get_editable_site(site_id, user):
     entry = next((e for e in load_registry() if e.get("id") == site_id), None)
     if not entry:
@@ -479,14 +488,27 @@ async def upload(
 
 @app.get("/api/sites")
 def list_sites(user=Depends(require_user)):
+    """个人工作台：只看自己拥有或协作的站点（管理员也一样）。"""
     result = []
     for entry in load_registry():
-        permission = site_permission(entry, user)
+        permission = personal_permission(entry, user)
         if not permission:
             continue
         item = dict(entry)
         item["permission"] = permission
-        item["can_manage"] = permission in ("owner", "admin")
+        item["can_manage"] = permission == "owner"
+        result.append(item)
+    return result
+
+
+@app.get("/api/admin/sites")
+def admin_list_sites(user=Depends(require_admin)):
+    """管理后台：管理员查看全站所有站点。"""
+    result = []
+    for entry in load_registry():
+        item = dict(entry)
+        item["permission"] = "admin"
+        item["can_manage"] = True
         result.append(item)
     return result
 
@@ -747,6 +769,16 @@ def dashboard_page(request: Request):
     if not get_current_user(request):
         return RedirectResponse("/login", status_code=302)
     return FileResponse(STATIC_DIR / "index.html")
+
+
+@app.get("/admin")
+def admin_page(request: Request):
+    user = get_current_user(request)
+    if not user:
+        return RedirectResponse("/login", status_code=302)
+    if user["role"] != "admin":
+        return RedirectResponse("/dashboard", status_code=302)
+    return FileResponse(STATIC_DIR / "admin.html")
 
 
 @app.get("/")

@@ -13,7 +13,6 @@ const { t, getLang } = window.DeploylyI18n;
 
 let currentUser = null;
 let lastSites = [];
-let lastUsers = [];
 let lastInvites = [];
 let invitableUsers = [];
 let lastEntry = null;
@@ -49,7 +48,7 @@ function updateUserChip() {
   const isAdmin = currentUser.role === "admin";
   $("userChip").innerHTML = `${escapeHtml(currentUser.username)}
     <span class="role-badge ${isAdmin ? "admin" : ""}">${isAdmin ? t("adminRole") : t("user")}</span>`;
-  $("sitesDesc").textContent = isAdmin ? t("sitesDescAdmin") : t("sitesDescCollab");
+  $("sitesDesc").textContent = t("sitesDescCollab");
 }
 
 async function initUser() {
@@ -57,17 +56,11 @@ async function initUser() {
   if (!ok) return;
   currentUser = data;
   updateUserChip();
-  $("adminToggle").hidden = data.role !== "admin";
+  $("adminLink").hidden = data.role !== "admin";
 
   $("logoutBtn").onclick = async () => {
     await fetch("/api/logout", { method: "POST" });
     location.replace("/login");
-  };
-
-  $("adminToggle").onclick = () => {
-    const panel = $("adminPanel");
-    panel.hidden = !panel.hidden;
-    if (!panel.hidden) loadUsers();
   };
 
   loadSites();
@@ -413,65 +406,6 @@ $("inviteForm").addEventListener("submit", async (event) => {
   if (res.ok) $("inviteUser").value = "";
 });
 
-// ---------- 管理员：用户管理 ----------
-function renderUsers() {
-  $("userCount").textContent = `${lastUsers.length} ${t("userCount")}`;
-  const list = $("userList");
-  list.innerHTML = "";
-  lastUsers.forEach((user) => {
-    const row = document.createElement("div");
-    row.className = "user-row";
-    const self = user.username === currentUser.username;
-    row.innerHTML = `
-      <div class="user-row-info">
-        <span class="user-name">${escapeHtml(user.username)}</span>
-        <span class="role-badge ${user.role === "admin" ? "admin" : ""}">${user.role === "admin" ? t("adminRole") : t("user")}</span>
-        <span class="user-date">${formatTime(user.created_at)}</span>
-      </div>
-      <button class="btn btn-danger ${self ? "disabled" : ""}" type="button" ${self ? "disabled" : ""}>
-        ${self ? t("currentAccount") : t("delete")}
-      </button>`;
-    if (!self) {
-      row.querySelector("button").onclick = async () => {
-        if (!confirm(t("confirmDeleteUser", { name: user.username }))) return;
-        const res = await api(`/api/users/${encodeURIComponent(user.username)}`, { method: "DELETE" });
-        if (!res.ok) alert(res.data.detail || t("deleteFailed"));
-        loadUsers();
-        loadSites();
-        loadInvites();
-      };
-    }
-    list.appendChild(row);
-  });
-}
-
-async function loadUsers() {
-  const { data: users } = await api("/api/users");
-  lastUsers = users;
-  renderUsers();
-}
-
-$("createUserForm").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const msg = $("createUserMsg");
-  msg.textContent = "";
-  const form = new FormData();
-  form.append("username", $("newUsername").value);
-  form.append("password", $("newPassword").value);
-  form.append("role", $("newRole").value);
-  const res = await api("/api/users", { method: "POST", body: form });
-  if (res.ok) {
-    msg.className = "form-msg ok";
-    msg.textContent = t("created");
-    $("createUserForm").reset();
-    loadUsers();
-    invitableUsers = [];
-  } else {
-    msg.className = "form-msg err";
-    msg.textContent = res.data.detail || t("createFailed");
-  }
-});
-
 // ---------- 修改密码 ----------
 $("changePwForm").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -489,7 +423,6 @@ document.addEventListener("deployly:langchange", function () {
   updateUserChip();
   renderSites();
   renderInvites();
-  if (lastUsers.length) renderUsers();
   if (editingSite) renderCollabList();
   if (lastEntry && !resultBox.hidden) {
     $("resultMeta").textContent = `${lastEntry.name} · ${lastEntry.file_count} ${t("files")} · ${formatSize(lastEntry.size)}`;

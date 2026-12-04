@@ -1,0 +1,313 @@
+const $ = (id) => document.getElementById(id);
+const { t, getLang } = window.DeploylyI18n;
+
+let currentUser = null;
+let lastSites = [];
+let lastUsers = [];
+let invitableUsers = [];
+let editingSite = null;
+let currentCollabs = [];
+
+const siteUrl = (id) => `${location.origin}/sites/${id}/`;
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
+  );
+}
+
+async function api(url, options) {
+  const res = await fetch(url, options);
+  if (res.status === 401) {
+    location.replace("/login");
+    throw new Error("Unauthorized");
+  }
+  if (res.status === 403) {
+    location.replace("/dashboard");
+    throw new Error("Forbidden");
+  }
+  return { ok: res.ok, data: await res.json().catch(() => ({})) };
+}
+
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+  return (bytes / 1024 / 1024).toFixed(1) + " MB";
+}
+
+function formatTime(iso) {
+  if (!iso) return "";
+  const d = new Date(iso.replace("T", " "));
+  const locale = getLang() === "en" ? "en-US" : getLang() === "zh-TW" ? "zh-TW" : "zh-CN";
+  return isNaN(d) ? iso : d.toLocaleString(locale, { hour12: false });
+}
+
+function showToast(msg) {
+  let toast = $("toast");
+  if (!toast) {
+    toast = document.createElement("div");
+    toast.id = "toast";
+    toast.className = "toast";
+    document.body.appendChild(toast);
+  }
+  toast.textContent = msg;
+  toast.classList.add("show");
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => toast.classList.remove("show"), 2600);
+}
+
+// ---------- 登录状态 ----------
+function updateUserChip() {
+  if (!currentUser) return;
+  $("userChip").innerHTML = `${escapeHtml(currentUser.username)}
+    <span class="role-badge admin">${t("adminRole")}</span>`;
+}
+
+async function initUser() {
+  const { ok, data } = await api("/api/me");
+  if (!ok) return;
+  if (data.role !== "admin") {
+    location.replace("/dashboard");
+    return;
+  }
+  currentUser = data;
+  updateUserChip();
+  $("logoutBtn").onclick = async () => {
+    await fetch("/api/logout", { method: "POST" });
+    location.replace("/login");
+  };
+  loadSites();
+  loadUsers();
+}
+
+// ---------- 全站站点管理 ----------
+function renderSites() {
+  const grid = $("grid");
+  grid.innerHTML = "";
+  $("counter").textContent = `${lastSites.length} ${t("siteCount")}`;
+  $("empty").hidden = lastSites.length > 0;
+
+  lastSites.forEach((site) => {
+    const url = siteUrl(site.id);
+    const card = document.createElement("div");
+    card.className = "card";
+    const owner = site.owner ? `<span class="owner-tag">${escapeHtml(site.owner)}</span>` : "";
+    card.innerHTML = `
+      <div class="thumb">
+        ${site.has_index ? `<iframe src="${url}" loading="lazy" tabindex="-1" title="${t("preview")}"></iframe>` : ""}
+        <span class="thumb-badge">${site.has_index ? t("preview") : t("noIndex")}</span>
+      </div>
+      <div class="card-body">
+        <div class="card-title" title="${escapeHtml(site.name)}">${escapeHtml(site.name)}${owner}</div>
+        <div class="card-url" title="${url}">${url}</div>
+        <div class="card-meta">
+          <span>${site.file_count} ${t("files")}</span><span>${formatSize(site.size)}</span>
+          <span>${formatTime(site.created_at)}</span>
+        </div>
+        ${site.updated_at ? `<div class="card-updated">${t("updatedAt")} ${formatTime(site.updated_at)}</div>` : ""}
+        <div class="card-actions">
+          <a class="btn btn-solid" href="${url}" target="_blank" rel="noopener">${t("visit")}</a>
+          <button class="btn btn-ghost copy-card" type="button">${t("copy")}</button>
+          <button class="btn btn-ghost edit-card" type="button">${t("edit")}</button>
+          <button class="btn delete-btn" type="button">${t("delete")}</button>
+        </div>
+      </div>`;
+    card.querySelector(".copy-card").onclick = async () => {
+      try { await navigator.clipboard.writeText(url); } catch (_) { prompt(t("copyPrompt"), url); }
+    };
+    card.querySelector(".edit-card").onclick = () => openEditModal(site);
+    card.querySelector(".delete-btn").onclick = async () => {
+      if (!confirm(t("confirmDeleteSite", { name: site.name }))) return;
+      const res = await api(`/api/sites/${site.id}`, { method: "DELETE" });
+      if (res.ok) {
+        loadSites();
+        showToast(t("deleted"));
+      }
+    };
+    grid.appendChild(card);
+  });
+}
+
+async function loadSites() {
+  const { data: sites } = await api("/api/admin/sites");
+  lastSites = sites;
+  renderSites();
+}
+
+// ---------- 编辑 / 协作者 ----------
+async function openEditModal(site) {
+  editingSite = site;
+  $("editName").value = site.name || "";
+  $("editDesc").value = site.description && !/^由 .+ 上传的网页项目 · \d+ 个文件$/.test(site.description)
+    ? site.description : "";
+  $("editFile").value = "";
+  $("editMsg").textContent = "";
+  $("inviteMsg").textContent = "";
+  $("editModal").hidden = false;
+  await loadCollaborators(site.id);
+  if (!invitableUsers.length) {
+    const { data } = await api("/api/invitable-users");
+    invitableUsers = data;
+  }
+  renderCollabList();
+}
+
+function closeEditModal() {
+  $("editModal").hidden = true;
+  editingSite = null;
+}
+
+$("editClose").onclick = closeEditModal;
+$("editCancel").onclick = closeEditModal;
+$("editBackdrop").onclick = closeEditModal;
+
+async function loadCollaborators(siteId) {
+  const { data } = await api(`/api/sites/${siteId}/collaborators`);
+  currentCollabs = data.collaborators || [];
+}
+
+function renderCollabList() {
+  const list = $("collabList");
+  list.innerHTML = "";
+  const owner = editingSite ? editingSite.owner : "";
+  const ownerRow = document.createElement("div");
+  ownerRow.className = "collab-row";
+  ownerRow.innerHTML = `<span class="collab-name">${escapeHtml(owner)} <span class="role-badge admin">${t("owner")}</span></span>`;
+  list.appendChild(ownerRow);
+
+  if (!currentCollabs.length) {
+    const empty = document.createElement("div");
+    empty.className = "collab-empty";
+    empty.textContent = t("noCollabs");
+    list.appendChild(empty);
+    return;
+  }
+  currentCollabs.forEach((name) => {
+    const row = document.createElement("div");
+    row.className = "collab-row";
+    row.innerHTML = `
+      <span class="collab-name">${escapeHtml(name)}</span>
+      <button class="btn btn-danger" type="button">${t("removeCollab")}</button>`;
+    row.querySelector("button").onclick = async () => {
+      if (!confirm(t("confirmRemoveCollab", { name }))) return;
+      const res = await api(`/api/sites/${editingSite.id}/collaborators/${encodeURIComponent(name)}`, { method: "DELETE" });
+      if (res.ok) {
+        await loadCollaborators(editingSite.id);
+        renderCollabList();
+        loadSites();
+      }
+    };
+    list.appendChild(row);
+  });
+}
+
+$("editForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!editingSite) return;
+  const msg = $("editMsg");
+  msg.textContent = "";
+  const form = new FormData();
+  form.append("name", $("editName").value.trim());
+  form.append("description", $("editDesc").value.trim());
+  const file = $("editFile").files[0];
+  if (file) form.append("file", file);
+
+  const res = await api(`/api/sites/${editingSite.id}/update`, { method: "POST", body: form });
+  if (res.ok) {
+    msg.className = "form-msg ok";
+    msg.textContent = t("updated");
+    $("editFile").value = "";
+    loadSites();
+    showToast(t("updated"));
+  } else {
+    msg.className = "form-msg err";
+    msg.textContent = res.data.detail || t("errUpload");
+  }
+});
+
+$("inviteForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!editingSite) return;
+  const msg = $("inviteMsg");
+  msg.textContent = "";
+  const username = $("inviteUser").value.trim();
+  if (!username) return;
+  if (!invitableUsers.some((u) => u.username === username)) {
+    msg.className = "form-msg err";
+    msg.textContent = t("errUserNotFound") || "用户不存在";
+    return;
+  }
+  const form = new FormData();
+  form.append("username", username);
+  const res = await api(`/api/sites/${editingSite.id}/invite`, { method: "POST", body: form });
+  msg.className = "form-msg " + (res.ok ? "ok" : "err");
+  msg.textContent = res.ok ? t("inviteSent") : (res.data.detail || t("createFailed"));
+  if (res.ok) $("inviteUser").value = "";
+});
+
+// ---------- 用户管理 ----------
+function renderUsers() {
+  $("userCount").textContent = `${lastUsers.length} ${t("userCount")}`;
+  const list = $("userList");
+  list.innerHTML = "";
+  lastUsers.forEach((user) => {
+    const row = document.createElement("div");
+    row.className = "user-row";
+    const self = user.username === currentUser.username;
+    row.innerHTML = `
+      <div class="user-row-info">
+        <span class="user-name">${escapeHtml(user.username)}</span>
+        <span class="role-badge ${user.role === "admin" ? "admin" : ""}">${user.role === "admin" ? t("adminRole") : t("user")}</span>
+        <span class="user-date">${formatTime(user.created_at)}</span>
+      </div>
+      <button class="btn btn-danger ${self ? "disabled" : ""}" type="button" ${self ? "disabled" : ""}>
+        ${self ? t("currentAccount") : t("delete")}
+      </button>`;
+    if (!self) {
+      row.querySelector("button").onclick = async () => {
+        if (!confirm(t("confirmDeleteUser", { name: user.username }))) return;
+        const res = await api(`/api/users/${encodeURIComponent(user.username)}`, { method: "DELETE" });
+        if (!res.ok) alert(res.data.detail || t("deleteFailed"));
+        loadUsers();
+        loadSites();
+      };
+    }
+    list.appendChild(row);
+  });
+}
+
+async function loadUsers() {
+  const { data: users } = await api("/api/users");
+  lastUsers = users;
+  renderUsers();
+}
+
+$("createUserForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const msg = $("createUserMsg");
+  msg.textContent = "";
+  const form = new FormData();
+  form.append("username", $("newUsername").value);
+  form.append("password", $("newPassword").value);
+  form.append("role", $("newRole").value);
+  const res = await api("/api/users", { method: "POST", body: form });
+  if (res.ok) {
+    msg.className = "form-msg ok";
+    msg.textContent = t("created");
+    $("createUserForm").reset();
+    loadUsers();
+    invitableUsers = [];
+  } else {
+    msg.className = "form-msg err";
+    msg.textContent = res.data.detail || t("createFailed");
+  }
+});
+
+document.addEventListener("deployly:langchange", function () {
+  updateUserChip();
+  renderSites();
+  renderUsers();
+  if (editingSite) renderCollabList();
+});
+
+initUser();

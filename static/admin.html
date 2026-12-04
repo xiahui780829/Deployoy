@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Deployly · <span data-i18n="navAdmin">后台管理</span></title>
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/i18n.css" />
+  <link rel="stylesheet" href="/admin.css" />
+</head>
+<body class="admin-body">
+  <div class="glow glow-a"></div>
+  <div class="glow glow-b"></div>
+
+  <header class="topbar">
+    <a class="brand" href="/">
+      <span class="logo">D</span>
+      <span class="brand-name">Deployly</span>
+    </a>
+    <div class="user-area" id="userArea">
+      <a class="chip-btn" href="/explore" data-i18n="browse">逛逛广场</a>
+      <a class="chip-btn" href="/dashboard" data-i18n="backDashboard">返回工作台</a>
+      <button class="chip-btn lang-btn" data-i18n-toggle type="button">简体</button>
+      <span class="user-chip" id="userChip"></span>
+      <button class="chip-btn" id="logoutBtn" type="button" data-i18n="logout">退出登录</button>
+    </div>
+  </header>
+
+  <main class="admin-main">
+    <section class="hero admin-hero">
+      <div class="eyebrow"><span class="pulse"></span><span data-i18n="adminEyebrow">管理员控制台</span></div>
+      <h1><span data-i18n="adminHero1">全站管理</span><br /><span class="grad" data-i18n="adminHero2">一目了然</span></h1>
+      <p class="sub" data-i18n="adminHeroSub">在这里管理所有用户上传的站点与账号。只有管理员可以访问本页面。</p>
+    </section>
+
+    <section class="sites">
+      <div class="section-head">
+        <div>
+          <h2 data-i18n="allSitesTitle">全站站点</h2>
+          <p data-i18n="allSitesDesc">所有用户上传的站点都在这里，管理员可编辑或删除。</p>
+        </div>
+        <span class="counter" id="counter">0</span>
+      </div>
+      <div class="grid" id="grid"></div>
+      <div class="empty" id="empty" hidden>
+        <div class="empty-icon">◇</div>
+        <p data-i18n="emptySites">还没有站点，上传第一个项目吧</p>
+      </div>
+    </section>
+
+    <section class="admin-panel" id="adminPanel">
+      <div class="section-head">
+        <div>
+          <h2 data-i18n="adminTitle">用户管理</h2>
+          <p data-i18n="adminDesc">只有管理员创建的账号才能登录。普通用户只能看到自己的站点。</p>
+        </div>
+        <span class="counter" id="userCount">0</span>
+      </div>
+      <div class="admin-layout">
+        <form class="panel" id="createUserForm">
+          <h3 data-i18n="createAccount">创建账号</h3>
+          <label><span data-i18n="username">用户名</span><input id="newUsername" data-i18n-ph="usernamePh" maxlength="32" placeholder="例如：zhangsan" required /></label>
+          <label><span data-i18n="password">密码</span><input id="newPassword" data-i18n-ph="passwordPh" type="password" placeholder="至少 6 位" required /></label>
+          <label><span data-i18n="role">角色</span>
+            <select id="newRole">
+              <option value="user" data-i18n="normalUser">普通用户</option>
+              <option value="admin" data-i18n="admin">管理员</option>
+            </select>
+          </label>
+          <button class="btn" type="submit" data-i18n="createAccount">创建账号</button>
+          <div class="form-msg" id="createUserMsg"></div>
+        </form>
+        <div class="panel">
+          <h3 data-i18n="accountList">账号列表</h3>
+          <div class="user-list" id="userList"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 编辑 / 协作弹窗 -->
+  <div class="modal" id="editModal" hidden>
+    <div class="modal-backdrop" id="editBackdrop"></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+      <button class="modal-close" id="editClose" type="button" aria-label="Close">×</button>
+      <h2 id="editModalTitle" data-i18n="editSite">编辑站点</h2>
+      <p class="modal-desc" data-i18n="editSiteDesc">更新站点文件、名称和简介。更新后访问链接不变。</p>
+      <div class="modal-body">
+        <form class="edit-form" id="editForm">
+          <label><span data-i18n="siteName">站点名称</span><input id="editName" maxlength="40" /></label>
+          <label><span data-i18n="siteDescLabel">项目简介</span><input id="editDesc" maxlength="120" /></label>
+          <label class="file-row">
+            <span data-i18n="replaceFile">替换文件（可选，不传则保留原文件）</span>
+            <input type="file" id="editFile" accept=".zip,.html,.htm" />
+          </label>
+          <div class="form-msg" id="editMsg"></div>
+          <div class="modal-actions">
+            <button class="btn btn-ghost" id="editCancel" type="button" data-i18n="cancel">取消</button>
+            <button class="btn" type="submit" data-i18n="save">保存更改</button>
+          </div>
+        </form>
+
+        <div class="collab-section" id="collabSection">
+          <h3 data-i18n="collabList">协作者</h3>
+          <div class="collab-list" id="collabList"></div>
+          <form class="invite-form" id="inviteForm">
+            <input id="inviteUser" data-i18n-ph="inviteUserPh" placeholder="输入用户名" maxlength="32" />
+            <button class="btn btn-ghost" type="submit" data-i18n="sendInvite">发送邀请</button>
+          </form>
+          <div class="form-msg" id="inviteMsg"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>Deployly · <span data-i18n="heroSubShort">Static site hosting</span></footer>
+
+  <script src="/i18n.js"></script>
+  <script src="/admin.js"></script>
+</body>
+</html>

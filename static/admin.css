@@ -1,0 +1,11 @@
+/* 后台管理页专有样式 */
+.admin-main { max-width: 1040px; margin: 0 auto; padding: 0 20px 60px; }
+.admin-hero { padding-top: 26px; padding-bottom: 20px; }
+.admin-panel { margin-top: 10px; }
+
+/* 让管理页的 header 链接与 chip 按钮对齐 */
+.topbar .user-area a.chip-btn { text-decoration: none; }
+
+@media (max-width: 600px) {
+  .admin-hero h1 { font-size: 34px; }
+}
