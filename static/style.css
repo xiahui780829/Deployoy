@@ -234,7 +234,87 @@ footer { text-align: center; color: #4d5573; font-size: 12px; padding: 20px; pos
   vertical-align: middle;
 }
 
+/* ---------- 邀请 / 协作 ---------- */
+.invites-panel { margin-bottom: 40px; }
+.invite-list { display: flex; flex-direction: column; gap: 10px; }
+.invite-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  background: rgba(142,160,255,0.07); border: 1px solid rgba(142,160,255,0.25);
+  border-radius: 12px; padding: 14px 16px; flex-wrap: wrap;
+}
+.invite-info { display: flex; flex-direction: column; gap: 4px; }
+.invite-name { font-size: 14px; font-weight: 600; }
+.invite-meta { font-size: 11px; color: var(--muted); }
+.invite-actions { display: flex; gap: 8px; }
+.invite-actions .btn { width: auto; padding: 8px 16px; }
+
+.collab-tag {
+  font-size: 10px; color: #6ee7b7; background: rgba(110,231,183,0.12);
+  border-radius: 5px; padding: 2px 6px; margin-left: 6px; font-weight: 500;
+  vertical-align: middle;
+}
+.card-updated { font-size: 10px; color: var(--muted); margin-top: 6px; }
+
+/* 弹窗 */
+.modal { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; }
+.modal[hidden] { display: none; }
+.modal-backdrop { position: absolute; inset: 0; background: rgba(4,8,14,0.78); backdrop-filter: blur(4px); }
+.modal-card {
+  position: relative; width: min(640px, 100%); max-height: 90vh; overflow-y: auto;
+  background: #141a26; border: 1px solid var(--border); border-radius: 18px;
+  padding: 28px; box-shadow: 0 30px 90px rgba(0,0,0,0.55);
+}
+.modal-card h2 { margin: 0 0 6px; font-size: 22px; }
+.modal-desc { margin: 0 0 20px; font-size: 13px; color: var(--muted); }
+.modal-close {
+  position: absolute; top: 14px; right: 18px; background: none; border: 0;
+  color: var(--muted); font-size: 26px; line-height: 1; cursor: pointer;
+}
+.modal-close:hover { color: var(--text); }
+.modal-body { display: flex; flex-direction: column; gap: 24px; }
+.edit-form, .invite-form { display: flex; flex-direction: column; gap: 13px; }
+.edit-form label, .invite-form label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
+.edit-form input, .invite-form input {
+  width: 100%; padding: 11px 12px; border-radius: 9px; font-size: 13px;
+  background: rgba(255,255,255,0.04); border: 1px solid var(--border); color: var(--text);
+}
+.edit-form input:focus, .invite-form input:focus { outline: none; border-color: #8ea0ff; }
+.file-row input { padding: 9px; font-size: 12px; }
+.file-row input::file-selector-button {
+  background: rgba(142,160,255,0.16); border: 1px solid rgba(142,160,255,0.35);
+  color: #b9c2ff; border-radius: 7px; padding: 6px 12px; font-size: 12px;
+  cursor: pointer; margin-right: 10px;
+}
+.file-row input::file-selector-button:hover { background: rgba(142,160,255,0.26); }
+.modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+.modal-actions .btn { width: auto; padding: 10px 20px; }
+
+.collab-section { border-top: 1px solid var(--border); padding-top: 20px; }
+.collab-section[hidden] { display: none; }
+.collab-section h3 { margin: 0 0 12px; font-size: 15px; }
+.collab-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.collab-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+  border-radius: 9px; padding: 10px 13px;
+}
+.collab-name { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.collab-empty { font-size: 12px; color: var(--muted); padding: 6px 2px; }
+.invite-form { flex-direction: row; gap: 8px; }
+.invite-form input { flex: 1; }
+.invite-form .btn { width: auto; margin: 0; padding: 10px 16px; white-space: nowrap; }
+
+.toast {
+  position: fixed; bottom: 28px; left: 50%; transform: translate(-50%, 20px);
+  background: #1d2740; border: 1px solid rgba(142,160,255,0.4); color: #eef1ff;
+  padding: 12px 22px; border-radius: 10px; font-size: 13px; z-index: 200;
+  opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+  box-shadow: 0 12px 36px rgba(0,0,0,0.4);
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
 @media (max-width: 600px) {
+  .invite-form { flex-direction: column; }
   .admin-layout { grid-template-columns: 1fr; }
   .user-area { justify-content: flex-start; }
   .controls { flex-direction: column; }

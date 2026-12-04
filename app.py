@@ -1,4 +1,4 @@
-"""Deployly — 上传即部署的静态站点托管服务（含登录与管理员管理）。"""
+"""Deployly — 上传即部署的静态站点托管服务（含登录、管理员、协作编辑）。"""
 
 import hashlib
 import hmac
@@ -24,6 +24,7 @@ DATA_DIR = ROOT / "data"
 REGISTRY = DEPLOY_DIR / "registry.json"
 USERS_FILE = DATA_DIR / "users.json"
 SESSIONS_FILE = DATA_DIR / "sessions.json"
+INVITES_FILE = DATA_DIR / "invites.json"
 
 for directory in (DEPLOY_DIR, STATIC_DIR, DATA_DIR):
     directory.mkdir(exist_ok=True)
@@ -66,6 +67,14 @@ def save_registry(entries):
     save_json(REGISTRY, entries)
 
 
+def load_invites():
+    return load_json(INVITES_FILE, [])
+
+
+def save_invites(invites):
+    save_json(INVITES_FILE, invites)
+
+
 # ---------------------------------------------------------------------------
 # 密码与会话
 # ---------------------------------------------------------------------------
@@ -104,6 +113,9 @@ def init_auth():
         if not entry.get("owner"):
             entry["owner"] = ADMIN_USERNAME
             changed = True
+        if "collaborators" not in entry:
+            entry["collaborators"] = []
+            changed = True
     if changed:
         save_registry(entries)
 
@@ -139,6 +151,35 @@ def require_admin(request: Request):
     if user["role"] != "admin":
         raise HTTPException(403, "需要管理员权限")
     return user
+
+
+def site_permission(entry, user):
+    """返回用户对站点的权限：admin / owner / edit / None。"""
+    if user["role"] == "admin":
+        return "admin"
+    if entry.get("owner") == user["username"]:
+        return "owner"
+    if user["username"] in (entry.get("collaborators") or []):
+        return "edit"
+    return None
+
+
+def get_editable_site(site_id, user):
+    entry = next((e for e in load_registry() if e.get("id") == site_id), None)
+    if not entry:
+        raise HTTPException(404, "站点不存在")
+    if not site_permission(entry, user):
+        raise HTTPException(403, "无权操作此站点")
+    return entry
+
+
+def get_owned_site(site_id, user):
+    entry = next((e for e in load_registry() if e.get("id") == site_id), None)
+    if not entry:
+        raise HTTPException(404, "站点不存在")
+    if user["role"] != "admin" and entry.get("owner") != user["username"]:
+        raise HTTPException(403, "只有站点所有者可以管理协作者")
+    return entry
 
 
 init_auth()
@@ -228,6 +269,16 @@ def list_users(admin=Depends(require_admin)):
     ]
 
 
+@app.get("/api/invitable-users")
+def invitable_users(user=Depends(require_user)):
+    """所有登录用户都能看到可邀请的账号列表（不含敏感信息）。"""
+    return [
+        {"username": u["username"]}
+        for u in load_json(USERS_FILE, [])
+        if u["username"] != user["username"]
+    ]
+
+
 @app.post("/api/users")
 def create_user(
     username: str = Form(...),
@@ -280,6 +331,19 @@ def delete_user(username: str, admin=Depends(require_admin)):
         if info.get("username") == username:
             sessions.pop(token, None)
     save_json(SESSIONS_FILE, sessions)
+
+    # 清理该用户的邀请与协作关系
+    entries = load_registry()
+    changed = False
+    for entry in entries:
+        collabs = entry.get("collaborators") or []
+        if username in collabs:
+            entry["collaborators"] = [c for c in collabs if c != username]
+            changed = True
+    if changed:
+        save_registry(entries)
+    invites = [i for i in load_invites() if i["to"] != username and i["from"] != username]
+    save_invites(invites)
     return {"ok": True}
 
 
@@ -322,28 +386,9 @@ def count_files(base: Path):
     return len(files), sum(p.stat().st_size for p in files)
 
 
-# ---------------------------------------------------------------------------
-# 站点 API（需登录）
-# ---------------------------------------------------------------------------
-@app.post("/api/upload")
-async def upload(
-    request: Request,
-    file: UploadFile = File(...),
-    name: str = Form(""),
-    description: str = Form(""),
-    user=Depends(require_user),
-):
-    payload = await file.read()
-    if not payload:
-        raise HTTPException(400, "文件为空")
-    if len(payload) > MAX_UPLOAD_BYTES:
-        raise HTTPException(413, "文件过大，压缩包最大 50MB")
-
-    site_id = uuid.uuid4().hex[:10]
-    target = DEPLOY_DIR / site_id
+def write_site_files(payload: bytes, filename: str, target: Path):
+    """把上传内容写入 target，返回 (文件数, 总大小, 根目录, 是否有首页)。"""
     target.mkdir(parents=True, exist_ok=True)
-
-    filename = file.filename or "index.html"
     try:
         if filename.lower().endswith(".zip"):
             with zipfile.ZipFile(io.BytesIO(payload)) as zf:
@@ -373,30 +418,58 @@ async def upload(
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_bytes(payload)
     except zipfile.BadZipFile:
-        shutil.rmtree(target, ignore_errors=True)
         raise HTTPException(400, "无法识别的 zip 文件")
     except HTTPException:
-        shutil.rmtree(target, ignore_errors=True)
         raise
     except Exception as exc:
-        shutil.rmtree(target, ignore_errors=True)
         raise HTTPException(400, f"处理文件失败：{exc}")
 
     root = find_site_root(target)
     rel_root = str(root.relative_to(target)) if root != target else ""
     file_count, total_size = count_files(target)
+    return file_count, total_size, rel_root, (root / "index.html").exists()
+
+
+# ---------------------------------------------------------------------------
+# 站点 API（需登录）
+# ---------------------------------------------------------------------------
+@app.post("/api/upload")
+async def upload(
+    request: Request,
+    file: UploadFile = File(...),
+    name: str = Form(""),
+    description: str = Form(""),
+    user=Depends(require_user),
+):
+    payload = await file.read()
+    if not payload:
+        raise HTTPException(400, "文件为空")
+    if len(payload) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "文件过大，压缩包最大 50MB")
+
+    site_id = uuid.uuid4().hex[:10]
+    target = DEPLOY_DIR / site_id
+    try:
+        file_count, total_size, rel_root, has_index = write_site_files(
+            payload, file.filename or "index.html", target
+        )
+    except HTTPException:
+        shutil.rmtree(target, ignore_errors=True)
+        raise
 
     entry = {
         "id": site_id,
-        "name": (name or "").strip() or Path(filename).stem or "未命名站点",
+        "name": (name or "").strip() or Path(file.filename or "").stem or "未命名站点",
         "description": (description or "").strip(),
         "owner": user["username"],
+        "collaborators": [],
         "created_at": datetime.now().isoformat(timespec="seconds"),
+        "updated_at": "",
         "file_count": file_count,
         "size": total_size,
         "root": rel_root,
-        "has_index": (root / "index.html").exists(),
-        "source": filename,
+        "has_index": has_index,
+        "source": file.filename or "index.html",
     }
     entries = load_registry()
     entries.insert(0, entry)
@@ -406,22 +479,191 @@ async def upload(
 
 @app.get("/api/sites")
 def list_sites(user=Depends(require_user)):
+    result = []
+    for entry in load_registry():
+        permission = site_permission(entry, user)
+        if not permission:
+            continue
+        item = dict(entry)
+        item["permission"] = permission
+        item["can_manage"] = permission in ("owner", "admin")
+        result.append(item)
+    return result
+
+
+@app.post("/api/sites/{site_id}/update")
+async def update_site(
+    site_id: str,
+    request: Request,
+    file: UploadFile = File(None),
+    name: str = Form(""),
+    description: str = Form(""),
+    user=Depends(require_user),
+):
+    """所有者或协作者更新站点文件与信息。"""
+    entry = get_editable_site(site_id, user)
     entries = load_registry()
-    if user["role"] != "admin":
-        entries = [e for e in entries if e.get("owner") == user["username"]]
-    return entries
+
+    if name.strip():
+        entry["name"] = name.strip()[:40]
+    if description.strip() or description == "":
+        entry["description"] = description.strip()[:120]
+
+    if file is not None:
+        payload = await file.read()
+        if not payload:
+            raise HTTPException(400, "文件为空")
+        if len(payload) > MAX_UPLOAD_BYTES:
+            raise HTTPException(413, "文件过大，压缩包最大 50MB")
+        target = DEPLOY_DIR / site_id
+        tmp = DEPLOY_DIR / (site_id + "_tmp")
+        shutil.rmtree(tmp, ignore_errors=True)
+        try:
+            file_count, total_size, rel_root, has_index = write_site_files(
+                payload, file.filename or "index.html", tmp
+            )
+            shutil.rmtree(target, ignore_errors=True)
+            tmp.rename(target)
+            entry.update(
+                {
+                    "file_count": file_count,
+                    "size": total_size,
+                    "root": rel_root,
+                    "has_index": has_index,
+                    "source": file.filename or "index.html",
+                }
+            )
+        except HTTPException:
+            shutil.rmtree(tmp, ignore_errors=True)
+            raise
+
+    entry["updated_at"] = datetime.now().isoformat(timespec="seconds")
+    for i, item in enumerate(entries):
+        if item.get("id") == site_id:
+            entries[i] = entry
+            break
+    save_registry(entries)
+    return entry
 
 
 @app.delete("/api/sites/{site_id}")
 def delete_site(site_id: str, user=Depends(require_user)):
-    entries = load_registry()
-    entry = next((e for e in entries if e.get("id") == site_id), None)
-    if not entry:
-        raise HTTPException(404, "站点不存在")
-    if user["role"] != "admin" and entry.get("owner") != user["username"]:
-        raise HTTPException(403, "无权删除此站点")
+    entry = get_owned_site(site_id, user)
     shutil.rmtree(DEPLOY_DIR / site_id, ignore_errors=True)
-    save_registry([e for e in entries if e.get("id") != site_id])
+    save_registry([e for e in load_registry() if e.get("id") != site_id])
+    save_invites([i for i in load_invites() if i["site_id"] != site_id])
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
+# 协作：邀请 / 接受 / 拒绝 / 管理
+# ---------------------------------------------------------------------------
+@app.post("/api/sites/{site_id}/invite")
+def invite_collaborator(
+    site_id: str, username: str = Form(...), user=Depends(require_user)
+):
+    entry = get_owned_site(site_id, user)
+    username = username.strip()
+    users = load_json(USERS_FILE, [])
+    if not any(u["username"] == username for u in users):
+        raise HTTPException(404, "用户不存在")
+    if username == entry.get("owner"):
+        raise HTTPException(400, "站点所有者无需邀请")
+    collaborators = entry.get("collaborators") or []
+    if username in collaborators:
+        raise HTTPException(400, "该用户已经是协作者")
+    invites = load_invites()
+    if any(i["site_id"] == site_id and i["to"] == username for i in invites):
+        raise HTTPException(400, "邀请已发送，等待对方接受")
+    invites.append(
+        {
+            "id": uuid.uuid4().hex[:12],
+            "site_id": site_id,
+            "site_name": entry.get("name", "未命名站点"),
+            "from": user["username"],
+            "to": username,
+            "created_at": datetime.now().isoformat(timespec="seconds"),
+        }
+    )
+    save_invites(invites)
+    return {"ok": True}
+
+
+@app.get("/api/invites")
+def list_invites(user=Depends(require_user)):
+    registry = {e["id"]: e for e in load_registry()}
+    result = []
+    for invite in load_invites():
+        if invite["to"] != user["username"]:
+            continue
+        entry = registry.get(invite["site_id"])
+        if not entry:
+            continue
+        result.append(
+            {
+                "id": invite["id"],
+                "site_id": invite["site_id"],
+                "site_name": entry.get("name", "未命名站点"),
+                "from": invite.get("from", ""),
+                "created_at": invite.get("created_at", ""),
+            }
+        )
+    return result
+
+
+def _resolve_invite(invite_id, user):
+    invite = next((i for i in load_invites() if i["id"] == invite_id), None)
+    if not invite:
+        raise HTTPException(404, "邀请不存在")
+    if invite["to"] != user["username"]:
+        raise HTTPException(403, "无权处理此邀请")
+    return invite
+
+
+@app.post("/api/invites/{invite_id}/accept")
+def accept_invite(invite_id: str, user=Depends(require_user)):
+    invite = _resolve_invite(invite_id, user)
+    entries = load_registry()
+    for entry in entries:
+        if entry.get("id") == invite["site_id"]:
+            collaborators = entry.get("collaborators") or []
+            if user["username"] not in collaborators:
+                collaborators.append(user["username"])
+                entry["collaborators"] = collaborators
+            break
+    save_registry(entries)
+    save_invites([i for i in load_invites() if i["id"] != invite_id])
+    return {"ok": True, "site_id": invite["site_id"]}
+
+
+@app.post("/api/invites/{invite_id}/decline")
+def decline_invite(invite_id: str, user=Depends(require_user)):
+    _resolve_invite(invite_id, user)
+    save_invites([i for i in load_invites() if i["id"] != invite_id])
+    return {"ok": True}
+
+
+@app.get("/api/sites/{site_id}/collaborators")
+def list_collaborators(site_id: str, user=Depends(require_user)):
+    entry = get_editable_site(site_id, user)
+    return {
+        "owner": entry.get("owner", ""),
+        "collaborators": entry.get("collaborators") or [],
+    }
+
+
+@app.delete("/api/sites/{site_id}/collaborators/{username}")
+def remove_collaborator(site_id: str, username: str, user=Depends(require_user)):
+    entry = get_owned_site(site_id, user)
+    collaborators = entry.get("collaborators") or []
+    if username not in collaborators:
+        raise HTTPException(404, "该用户不是协作者")
+    entries = load_registry()
+    for item in entries:
+        if item.get("id") == site_id:
+            item["collaborators"] = [c for c in collaborators if c != username]
+            break
+    save_registry(entries)
     return {"ok": True}
 
 

@@ -14,7 +14,10 @@ const { t, getLang } = window.DeploylyI18n;
 let currentUser = null;
 let lastSites = [];
 let lastUsers = [];
+let lastInvites = [];
+let invitableUsers = [];
 let lastEntry = null;
+let editingSite = null;
 
 const siteUrl = (id) => `${location.origin}/sites/${id}/`;
 
@@ -46,7 +49,7 @@ function updateUserChip() {
   const isAdmin = currentUser.role === "admin";
   $("userChip").innerHTML = `${escapeHtml(currentUser.username)}
     <span class="role-badge ${isAdmin ? "admin" : ""}">${isAdmin ? t("adminRole") : t("user")}</span>`;
-  $("sitesDesc").textContent = isAdmin ? t("sitesDescAdmin") : t("sitesDescUser");
+  $("sitesDesc").textContent = isAdmin ? t("sitesDescAdmin") : t("sitesDescCollab");
 }
 
 async function initUser() {
@@ -68,6 +71,7 @@ async function initUser() {
   };
 
   loadSites();
+  loadInvites();
 }
 
 // ---------- 上传 ----------
@@ -171,6 +175,7 @@ function formatSize(bytes) {
   return (bytes / 1024 / 1024).toFixed(1) + " MB";
 }
 function formatTime(iso) {
+  if (!iso) return "";
   const d = new Date(iso.replace("T", " "));
   const locale = getLang() === "en" ? "en-US" : getLang() === "zh-TW" ? "zh-TW" : "zh-CN";
   return isNaN(d) ? iso : d.toLocaleString(locale, { hour12: false });
@@ -188,32 +193,40 @@ function renderSites() {
     card.className = "card";
     const owner = site.owner
       ? `<span class="owner-tag">${escapeHtml(site.owner)}</span>` : "";
+    const isCollab = site.permission === "edit";
+    const collabTag = isCollab ? `<span class="collab-tag">${t("invitedBadge")}</span>` : "";
     card.innerHTML = `
       <div class="thumb">
         ${site.has_index ? `<iframe src="${url}" loading="lazy" tabindex="-1" title="${t("preview")}"></iframe>` : ""}
         <span class="thumb-badge">${site.has_index ? t("preview") : t("noIndex")}</span>
       </div>
       <div class="card-body">
-        <div class="card-title" title="${escapeHtml(site.name)}">${escapeHtml(site.name)}${owner}</div>
+        <div class="card-title" title="${escapeHtml(site.name)}">${escapeHtml(site.name)}${owner}${collabTag}</div>
         <div class="card-url" title="${url}">${url}</div>
         <div class="card-meta">
           <span>${site.file_count} ${t("files")}</span><span>${formatSize(site.size)}</span>
           <span>${formatTime(site.created_at)}</span>
         </div>
+        ${site.updated_at ? `<div class="card-updated">${t("updatedAt")} ${formatTime(site.updated_at)}</div>` : ""}
         <div class="card-actions">
           <a class="btn btn-solid" href="${url}" target="_blank" rel="noopener">${t("visit")}</a>
           <button class="btn btn-ghost copy-card" type="button">${t("copy")}</button>
-          <button class="btn delete-btn" type="button">${t("delete")}</button>
+          <button class="btn btn-ghost edit-card" type="button">${t("edit")}</button>
+          ${site.can_manage ? `<button class="btn delete-btn" type="button">${t("delete")}</button>` : ""}
         </div>
       </div>`;
     card.querySelector(".copy-card").onclick = async () => {
       try { await navigator.clipboard.writeText(url); } catch (_) { prompt(t("copyPrompt"), url); }
     };
-    card.querySelector(".delete-btn").onclick = async () => {
-      if (!confirm(t("confirmDeleteSite", { name: site.name }))) return;
-      await fetch(`/api/sites/${site.id}`, { method: "DELETE" });
-      loadSites();
-    };
+    card.querySelector(".edit-card").onclick = () => openEditModal(site);
+    const delBtn = card.querySelector(".delete-btn");
+    if (delBtn) {
+      delBtn.onclick = async () => {
+        if (!confirm(t("confirmDeleteSite", { name: site.name }))) return;
+        await fetch(`/api/sites/${site.id}`, { method: "DELETE" });
+        loadSites();
+      };
+    }
     grid.appendChild(card);
   });
 }
@@ -223,6 +236,182 @@ async function loadSites() {
   lastSites = sites;
   renderSites();
 }
+
+// ---------- 待处理邀请 ----------
+function renderInvites() {
+  const panel = $("invitesPanel");
+  panel.hidden = lastInvites.length === 0;
+  $("inviteCount").textContent = lastInvites.length;
+  const list = $("inviteList");
+  list.innerHTML = "";
+  lastInvites.forEach((invite) => {
+    const row = document.createElement("div");
+    row.className = "invite-row";
+    row.innerHTML = `
+      <div class="invite-info">
+        <span class="invite-name">${escapeHtml(invite.site_name)}</span>
+        <span class="invite-meta">${t("invitedBy")} ${escapeHtml(invite.from)} · ${formatTime(invite.created_at)}</span>
+      </div>
+      <div class="invite-actions">
+        <button class="btn btn-solid invite-accept" type="button">${t("accept")}</button>
+        <button class="btn btn-ghost invite-decline" type="button">${t("decline")}</button>
+      </div>`;
+    row.querySelector(".invite-accept").onclick = async () => {
+      const res = await api(`/api/invites/${invite.id}/accept`, { method: "POST" });
+      if (res.ok) {
+        loadInvites();
+        loadSites();
+        showToast(t("inviteAccepted"));
+      }
+    };
+    row.querySelector(".invite-decline").onclick = async () => {
+      const res = await api(`/api/invites/${invite.id}/decline`, { method: "POST" });
+      if (res.ok) {
+        loadInvites();
+        showToast(t("inviteDeclined"));
+      }
+    };
+    list.appendChild(row);
+  });
+}
+
+async function loadInvites() {
+  const { data } = await api("/api/invites");
+  lastInvites = data;
+  renderInvites();
+}
+
+function showToast(msg) {
+  let toast = $("toast");
+  if (!toast) {
+    toast = document.createElement("div");
+    toast.id = "toast";
+    toast.className = "toast";
+    document.body.appendChild(toast);
+  }
+  toast.textContent = msg;
+  toast.classList.add("show");
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => toast.classList.remove("show"), 2600);
+}
+
+// ---------- 编辑 / 协作弹窗 ----------
+async function openEditModal(site) {
+  editingSite = site;
+  $("editName").value = site.name || "";
+  $("editDesc").value = site.description && !/^由 .+ 上传的网页项目 · \d+ 个文件$/.test(site.description)
+    ? site.description : "";
+  $("editFile").value = "";
+  $("editMsg").textContent = "";
+  $("inviteMsg").textContent = "";
+  $("editModal").hidden = false;
+
+  const canManage = !!site.can_manage;
+  $("collabSection").hidden = !canManage;
+  if (canManage) {
+    await loadCollaborators(site.id);
+    if (!invitableUsers.length) {
+      const { data } = await api("/api/invitable-users");
+      invitableUsers = data;
+    }
+    renderCollabList();
+  }
+}
+
+function closeEditModal() {
+  $("editModal").hidden = true;
+  editingSite = null;
+}
+
+$("editClose").onclick = closeEditModal;
+$("editCancel").onclick = closeEditModal;
+$("editBackdrop").onclick = closeEditModal;
+
+let currentCollabs = [];
+async function loadCollaborators(siteId) {
+  const { data } = await api(`/api/sites/${siteId}/collaborators`);
+  currentCollabs = data.collaborators || [];
+}
+
+function renderCollabList() {
+  const list = $("collabList");
+  list.innerHTML = "";
+  const owner = editingSite ? editingSite.owner : "";
+  const ownerRow = document.createElement("div");
+  ownerRow.className = "collab-row";
+  ownerRow.innerHTML = `<span class="collab-name">${escapeHtml(owner)} <span class="role-badge admin">${t("owner")}</span></span>`;
+  list.appendChild(ownerRow);
+
+  if (!currentCollabs.length) {
+    const empty = document.createElement("div");
+    empty.className = "collab-empty";
+    empty.textContent = t("noCollabs");
+    list.appendChild(empty);
+    return;
+  }
+  currentCollabs.forEach((name) => {
+    const row = document.createElement("div");
+    row.className = "collab-row";
+    row.innerHTML = `
+      <span class="collab-name">${escapeHtml(name)}</span>
+      <button class="btn btn-danger" type="button">${t("removeCollab")}</button>`;
+    row.querySelector("button").onclick = async () => {
+      if (!confirm(t("confirmRemoveCollab", { name }))) return;
+      const res = await api(`/api/sites/${editingSite.id}/collaborators/${encodeURIComponent(name)}`, { method: "DELETE" });
+      if (res.ok) {
+        await loadCollaborators(editingSite.id);
+        renderCollabList();
+        loadSites();
+      }
+    };
+    list.appendChild(row);
+  });
+}
+
+$("editForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!editingSite) return;
+  const msg = $("editMsg");
+  msg.textContent = "";
+  const form = new FormData();
+  form.append("name", $("editName").value.trim());
+  form.append("description", $("editDesc").value.trim());
+  const file = $("editFile").files[0];
+  if (file) form.append("file", file);
+
+  const res = await api(`/api/sites/${editingSite.id}/update`, { method: "POST", body: form });
+  if (res.ok) {
+    msg.className = "form-msg ok";
+    msg.textContent = t("updated");
+    $("editFile").value = "";
+    lastSites = lastSites.map((s) => (s.id === res.data.id ? { ...s, ...res.data, permission: s.permission, can_manage: s.can_manage } : s));
+    renderSites();
+    showToast(t("updated"));
+  } else {
+    msg.className = "form-msg err";
+    msg.textContent = res.data.detail || t("errUpload");
+  }
+});
+
+$("inviteForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!editingSite) return;
+  const msg = $("inviteMsg");
+  msg.textContent = "";
+  const username = $("inviteUser").value.trim();
+  if (!username) return;
+  if (!invitableUsers.some((u) => u.username === username)) {
+    msg.className = "form-msg err";
+    msg.textContent = t("errUserNotFound") || "用户不存在";
+    return;
+  }
+  const form = new FormData();
+  form.append("username", username);
+  const res = await api(`/api/sites/${editingSite.id}/invite`, { method: "POST", body: form });
+  msg.className = "form-msg " + (res.ok ? "ok" : "err");
+  msg.textContent = res.ok ? t("inviteSent") : (res.data.detail || t("createFailed"));
+  if (res.ok) $("inviteUser").value = "";
+});
 
 // ---------- 管理员：用户管理 ----------
 function renderUsers() {
@@ -248,6 +437,8 @@ function renderUsers() {
         const res = await api(`/api/users/${encodeURIComponent(user.username)}`, { method: "DELETE" });
         if (!res.ok) alert(res.data.detail || t("deleteFailed"));
         loadUsers();
+        loadSites();
+        loadInvites();
       };
     }
     list.appendChild(row);
@@ -274,6 +465,7 @@ $("createUserForm").addEventListener("submit", async (event) => {
     msg.textContent = t("created");
     $("createUserForm").reset();
     loadUsers();
+    invitableUsers = [];
   } else {
     msg.className = "form-msg err";
     msg.textContent = res.data.detail || t("createFailed");
@@ -296,7 +488,9 @@ $("changePwForm").addEventListener("submit", async (event) => {
 document.addEventListener("deployly:langchange", function () {
   updateUserChip();
   renderSites();
+  renderInvites();
   if (lastUsers.length) renderUsers();
+  if (editingSite) renderCollabList();
   if (lastEntry && !resultBox.hidden) {
     $("resultMeta").textContent = `${lastEntry.name} · ${lastEntry.file_count} ${t("files")} · ${formatSize(lastEntry.size)}`;
   }
