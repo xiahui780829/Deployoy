@@ -578,6 +578,143 @@ def delete_site(site_id: str, user=Depends(require_user)):
 
 
 # ---------------------------------------------------------------------------
+# 在线文件管理：列出 / 读取 / 保存 / 新建 / 删除
+# ---------------------------------------------------------------------------
+TEXT_EXTENSIONS = {
+    ".html", ".htm", ".css", ".js", ".mjs", ".json", ".xml", ".svg", ".txt",
+    ".md", ".csv", ".yml", ".yaml", ".toml", ".ini", ".py", ".php", ".sh",
+    ".bat", ".sql", ".conf", ".env", ".gitignore", ".map", ".jsx", ".ts",
+    ".tsx", ".vue", ".svelte", ".coffee",
+}
+MAX_FILE_EDIT_BYTES = 5 * 1024 * 1024  # 可在线编辑的单文件上限 5MB
+
+
+def site_file_root(entry):
+    """站点文件根目录（含 root 子目录），并做存在性校验。"""
+    base = DEPLOY_DIR / entry["id"] / entry.get("root", "")
+    if not base.exists():
+        raise HTTPException(404, "站点文件已丢失")
+    return base
+
+
+def resolve_member(base: Path, rel: str) -> Path:
+    """把相对路径解析为 base 内的绝对路径，阻止路径穿越。"""
+    rel = safe_rel(rel)
+    if not rel:
+        raise HTTPException(400, "无效的文件路径")
+    target = (base / rel).resolve()
+    base_resolved = base.resolve()
+    if target != base_resolved and base_resolved not in target.parents:
+        raise HTTPException(400, "路径超出站点范围")
+    return target
+
+
+def refresh_site_stats(site_id: str):
+    """文件变动后重算站点统计与首页标记。"""
+    entries = load_registry()
+    entry = next((e for e in entries if e.get("id") == site_id), None)
+    if not entry:
+        return
+    base = DEPLOY_DIR / site_id
+    file_count, total_size = count_files(base)
+    root = find_site_root(base)
+    entry["file_count"] = file_count
+    entry["size"] = total_size
+    entry["root"] = str(root.relative_to(base)) if root != base else ""
+    entry["has_index"] = (root / "index.html").exists()
+    entry["updated_at"] = datetime.now().isoformat(timespec="seconds")
+    for i, item in enumerate(entries):
+        if item.get("id") == site_id:
+            entries[i] = entry
+            break
+    save_registry(entries)
+
+
+def is_text_file(path: Path) -> bool:
+    name = path.name.lower()
+    return any(name.endswith(ext) for ext in TEXT_EXTENSIONS) or name in {"dockerfile", "readme", "makefile"}
+
+
+@app.get("/api/sites/{site_id}/files")
+def list_site_files(site_id: str, user=Depends(require_user)):
+    """列出站点内的所有文件（相对路径、大小、是否可在线编辑）。"""
+    entry = get_editable_site(site_id, user)
+    base = site_file_root(entry)
+    files = []
+    for p in sorted(base.rglob("*"), key=lambda x: str(x.relative_to(base)).lower()):
+        if not p.is_file():
+            continue
+        rel = str(p.relative_to(base)).replace("\\", "/")
+        files.append({
+            "path": rel,
+            "name": p.name,
+            "size": p.stat().st_size,
+            "editable": is_text_file(p) and p.stat().st_size <= MAX_FILE_EDIT_BYTES,
+        })
+    return files
+
+
+@app.get("/api/sites/{site_id}/files/content")
+def read_site_file(site_id: str, path: str = "", user=Depends(require_user)):
+    """读取单个文本文件内容。"""
+    entry = get_editable_site(site_id, user)
+    base = site_file_root(entry)
+    target = resolve_member(base, path)
+    if not target.is_file():
+        raise HTTPException(404, "文件不存在")
+    if not is_text_file(target):
+        raise HTTPException(415, "此文件类型不支持在线编辑，请下载后修改")
+    if target.stat().st_size > MAX_FILE_EDIT_BYTES:
+        raise HTTPException(413, "文件过大，无法在线编辑（上限 5MB）")
+    try:
+        content = target.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        raise HTTPException(415, "文件不是有效的 UTF-8 文本，无法在线编辑")
+    return {"path": path, "content": content}
+
+
+@app.put("/api/sites/{site_id}/files/content")
+async def write_site_file(
+    site_id: str,
+    request: Request,
+    user=Depends(require_user),
+):
+    """新建或保存文件内容。body: { path, content }。"""
+    entry = get_editable_site(site_id, user)
+    base = site_file_root(entry)
+    data = await request.json()
+    path = data.get("path", "")
+    content = data.get("content", "")
+    if not isinstance(path, str) or not isinstance(content, str):
+        raise HTTPException(400, "参数格式错误")
+    target = resolve_member(base, path)
+    if not is_text_file(target):
+        raise HTTPException(415, "仅支持编辑文本类文件")
+    raw = content.encode("utf-8")
+    if len(raw) > MAX_FILE_EDIT_BYTES:
+        raise HTTPException(413, "文件内容过大（上限 5MB）")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(raw)
+    refresh_site_stats(site_id)
+    return {"ok": True, "path": path}
+
+
+@app.delete("/api/sites/{site_id}/files/content")
+def delete_site_file(site_id: str, path: str = "", user=Depends(require_user)):
+    """删除站点内的单个文件。"""
+    entry = get_editable_site(site_id, user)
+    base = site_file_root(entry)
+    target = resolve_member(base, path)
+    if not target.is_file():
+        raise HTTPException(404, "文件不存在")
+    if target == (base / "index.html").resolve():
+        raise HTTPException(400, "不能直接删除首页 index.html，请先上传新的首页")
+    target.unlink()
+    refresh_site_stats(site_id)
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
 # 协作：邀请 / 接受 / 拒绝 / 管理
 # ---------------------------------------------------------------------------
 @app.post("/api/sites/{site_id}/invite")

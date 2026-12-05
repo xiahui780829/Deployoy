@@ -33,8 +33,13 @@ function escapeHtml(str) {
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
   );
 }
-async function api(url, options) {
-  const res = await fetch(url, options);
+async function api(url, options = {}) {
+  let finalUrl = url;
+  if (options.params) {
+    const query = new URLSearchParams(options.params).toString();
+    if (query) finalUrl += (finalUrl.includes("?") ? "&" : "?") + query;
+  }
+  const res = await fetch(finalUrl, options);
   if (res.status === 401) {
     location.replace("/login");
     throw new Error("Unauthorized");
@@ -205,6 +210,7 @@ function renderSites() {
           <a class="btn btn-solid" href="${url}" target="_blank" rel="noopener">${t("visit")}</a>
           <button class="btn btn-ghost copy-card" type="button">${t("copy")}</button>
           <button class="btn btn-ghost edit-card" type="button">${t("edit")}</button>
+          <button class="btn btn-ghost files-card" type="button">${t("filesManager")}</button>
           ${site.can_manage ? `<button class="btn delete-btn" type="button">${t("delete")}</button>` : ""}
         </div>
       </div>`;
@@ -212,6 +218,7 @@ function renderSites() {
       try { await navigator.clipboard.writeText(url); } catch (_) { prompt(t("copyPrompt"), url); }
     };
     card.querySelector(".edit-card").onclick = () => openEditModal(site);
+    card.querySelector(".files-card").onclick = () => openFilesModal(site);
     const delBtn = card.querySelector(".delete-btn");
     if (delBtn) {
       delBtn.onclick = async () => {
@@ -418,6 +425,148 @@ $("changePwForm").addEventListener("submit", async (event) => {
   msg.textContent = res.ok ? t("pwChanged") : res.data.detail || t("changeFailed");
   if (res.ok) $("changePwForm").reset();
 });
+
+// ---------- 在线文件管理 ----------
+let filesSite = null;
+let currentFile = null;
+
+function formatFileSize(bytes) {
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+  return (bytes / 1024 / 1024).toFixed(1) + " MB";
+}
+
+function fileIcon(name) {
+  const ext = (name.split(".").pop() || "").toLowerCase();
+  if (["html", "htm", "vue", "jsx", "tsx"].includes(ext)) return "<>";
+  if (["css", "scss", "less"].includes(ext)) return "#";
+  if (["js", "mjs", "ts", "json"].includes(ext)) return "{}";
+  if (["md", "txt", "csv"].includes(ext)) return "≡";
+  return "·";
+}
+
+async function openFilesModal(site) {
+  filesSite = site;
+  currentFile = null;
+  $("filesModal").hidden = false;
+  $("fileMsg").textContent = "";
+  $("fileMsg").className = "form-msg";
+  await loadFiles();
+}
+
+function closeFilesModal() {
+  $("filesModal").hidden = true;
+  filesSite = null;
+  currentFile = null;
+}
+
+async function loadFiles() {
+  if (!filesSite) return;
+  const { data: files, ok } = await api(`/api/sites/${filesSite.id}/files`);
+  if (!ok) return;
+  const list = $("filesList");
+  list.innerHTML = "";
+  if (!files.length) {
+    list.innerHTML = `<div class="files-empty">${t("noFiles")}</div>`;
+    return;
+  }
+  files.forEach((f) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "file-item" + (currentFile === f.path ? " active" : "");
+    btn.innerHTML = `
+      <span class="fi-icon">${fileIcon(f.name)}</span>
+      <span class="fi-name" title="${escapeHtml(f.path)}">${escapeHtml(f.path)}</span>
+      ${f.editable ? "" : '<span class="fi-lock" title="' + t("binaryFileHint") + '">🔒</span>'}
+      <span class="fi-size">${formatFileSize(f.size)}</span>`;
+    btn.onclick = () => selectFile(f);
+    list.appendChild(btn);
+  });
+}
+
+async function selectFile(f) {
+  if (!f.editable) {
+    showToast(t("binaryFileHint"));
+    return;
+  }
+  const { data, ok } = await api(`/api/sites/${filesSite.id}/files/content`, {
+    params: { path: f.path },
+  });
+  if (!ok) return;
+  currentFile = f.path;
+  $("editorPath").textContent = f.path;
+  $("fileEditor").value = data.content || "";
+  $("fileEditor").hidden = false;
+  $("filesEditorEmpty").hidden = true;
+  $("filesEditorHead").hidden = false;
+  $("filesEditorActions").hidden = false;
+  $("deleteFileBtn").hidden = false;
+  $("fileMsg").textContent = "";
+  loadFiles();
+}
+
+$("filesClose").onclick = closeFilesModal;
+$("filesBackdrop").onclick = closeFilesModal;
+
+$("newFileBtn").onclick = async () => {
+  if (!filesSite) return;
+  const path = prompt(t("newFilePrompt"), "new-page.html");
+  if (!path || !path.trim()) return;
+  const clean = path.trim().replace(/^\/+/, "");
+  const { ok, data } = await api(`/api/sites/${filesSite.id}/files/content`, {
+    method: "PUT",
+    body: JSON.stringify({ path: clean, content: "<!-- new file -->\n" }),
+    headers: { "Content-Type": "application/json" },
+  });
+  if (ok) {
+    showToast(t("fileCreated"));
+    await loadFiles();
+    const f = { path: clean, name: clean.split("/").pop(), size: 0, editable: true };
+    selectFile(f);
+  } else {
+    showToast(data.detail || t("operationFailed"));
+  }
+};
+
+$("saveFileBtn").onclick = async () => {
+  if (!filesSite || !currentFile) return;
+  const msg = $("fileMsg");
+  msg.className = "form-msg";
+  msg.textContent = t("saving");
+  const { ok, data } = await api(`/api/sites/${filesSite.id}/files/content`, {
+    method: "PUT",
+    body: JSON.stringify({ path: currentFile, content: $("fileEditor").value }),
+    headers: { "Content-Type": "application/json" },
+  });
+  msg.className = "form-msg " + (ok ? "ok" : "err");
+  msg.textContent = ok ? t("fileSaved") : data.detail || t("operationFailed");
+  if (ok) {
+    showToast(t("fileSaved"));
+    loadFiles();
+    loadSites();
+  }
+};
+
+$("deleteFileBtn").onclick = async () => {
+  if (!filesSite || !currentFile) return;
+  if (!confirm(t("confirmDeleteFile", { name: currentFile }))) return;
+  const { ok, data } = await api(`/api/sites/${filesSite.id}/files/content`, {
+    method: "DELETE",
+    params: { path: currentFile },
+  });
+  if (ok) {
+    showToast(t("fileDeleted"));
+    currentFile = null;
+    $("fileEditor").hidden = true;
+    $("filesEditorEmpty").hidden = false;
+    $("filesEditorHead").hidden = true;
+    $("filesEditorActions").hidden = true;
+    loadFiles();
+    loadSites();
+  } else {
+    showToast(data.detail || t("operationFailed"));
+  }
+};
 
 document.addEventListener("deployly:langchange", function () {
   updateUserChip();
