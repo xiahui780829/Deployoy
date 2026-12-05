@@ -10,5 +10,7 @@ services:
       ADMIN_PASSWORD: "请改成强密码"
       PORT: "3000"
     volumes:
+      - ./app.py:/app/app.py:ro
+      - ./static:/app/static:ro
       - ./data:/app/data
       - ./deployments:/app/deployments
