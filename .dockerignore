@@ -1,0 +1,9 @@
+.git
+.gitignore
+.cloudstudio
+.codebuddy
+__pycache__/
+*.py[cod]
+data/
+deployments/
+*.md

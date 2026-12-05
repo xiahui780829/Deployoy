@@ -424,6 +424,11 @@
     scope.querySelectorAll("[data-i18n-ph]").forEach((el) => {
       el.placeholder = t(el.dataset.i18nPh);
     });
+    scope.querySelectorAll("[data-i18n-title]").forEach((el) => {
+      const label = t(el.dataset.i18nTitle);
+      el.title = label;
+      el.setAttribute("aria-label", label);
+    });
     scope.querySelectorAll("[data-i18n-toggle]").forEach((el) => {
       el.title = t("langMenuTitle");
       el.setAttribute("aria-label", t("langMenuTitle"));
