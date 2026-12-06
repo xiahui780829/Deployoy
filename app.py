@@ -891,6 +891,7 @@ def public_sites(q: str = ""):
                 "owner": entry.get("owner", ""),
                 "created_at": entry.get("created_at", ""),
                 "pinned": bool(entry.get("pinned", False)),
+                "has_index": (DEPLOY_DIR / entry.get("id", "") / "index.html").is_file(),
             }
         )
     # 搜索：名称 / 简介 / 作者（忽略大小写）

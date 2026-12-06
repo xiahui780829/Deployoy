@@ -41,6 +41,19 @@ function render() {
     card.className = "card" + (site.pinned ? " pinned" : "");
     card.href = `/sites/${encodeURIComponent(site.id)}/`;
 
+    // 画面预览：有 index.html 的站点显示缩放缩略图
+    if (site.has_index) {
+      const thumb = document.createElement("div");
+      thumb.className = "card-thumb";
+      const frame = document.createElement("iframe");
+      frame.src = `/sites/${encodeURIComponent(site.id)}/`;
+      frame.loading = "lazy";
+      frame.tabIndex = -1;
+      frame.title = t("preview");
+      thumb.appendChild(frame);
+      card.appendChild(thumb);
+    }
+
     if (site.pinned) {
       const badge = document.createElement("span");
       badge.className = "pin-badge";
@@ -48,6 +61,8 @@ function render() {
       card.appendChild(badge);
     }
 
+    const main = document.createElement("div");
+    main.className = "card-main";
     const title = document.createElement("h2");
     title.textContent = site.name;
 
@@ -58,7 +73,8 @@ function render() {
     go.className = "go";
     go.textContent = t("enter");
 
-    card.append(title, desc, go);
+    main.append(title, desc, go);
+    card.appendChild(main);
     list.appendChild(card);
   });
 }

@@ -220,7 +220,6 @@ function renderSites() {
           <a class="btn btn-solid" href="${url}" target="_blank" rel="noopener">${t("visit")}</a>
           <button class="btn btn-ghost copy-card" type="button">${t("copy")}</button>
           <button class="btn btn-ghost edit-card" type="button">${t("edit")}</button>
-          <button class="btn btn-ghost files-card" type="button">${t("filesManager")}</button>
           ${site.can_manage ? `<button class="btn delete-btn" type="button">${t("delete")}</button>` : ""}
         </div>
       </div>`;
@@ -228,7 +227,6 @@ function renderSites() {
       try { await navigator.clipboard.writeText(url); } catch (_) { prompt(t("copyPrompt"), url); }
     };
     card.querySelector(".edit-card").onclick = () => openEditModal(site);
-    card.querySelector(".files-card").onclick = () => openFilesModal(site);
     const delBtn = card.querySelector(".delete-btn");
     if (delBtn) {
       delBtn.onclick = async () => {
@@ -308,6 +306,9 @@ function showToast(msg) {
 // ---------- 编辑 / 协作弹窗 ----------
 async function openEditModal(site) {
   editingSite = site;
+  filesSite = site;
+  currentFile = null;
+  switchEditTab("basic");
   $("editName").value = site.name || "";
   $("editDesc").value = site.description && !/^由 .+ 上传的网页项目 · \d+ 个文件$/.test(site.description)
     ? site.description : "";
@@ -331,11 +332,29 @@ async function openEditModal(site) {
 function closeEditModal() {
   $("editModal").hidden = true;
   editingSite = null;
+  filesSite = null;
+  currentFile = null;
 }
 
 $("editClose").onclick = closeEditModal;
 $("editCancel").onclick = closeEditModal;
 $("editBackdrop").onclick = closeEditModal;
+
+// 编辑弹窗标签页切换
+function switchEditTab(tab) {
+  document.querySelectorAll(".modal-tab").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.tab === tab);
+  });
+  $("tabBasic").hidden = tab !== "basic";
+  $("tabFiles").hidden = tab !== "files";
+  if (tab === "files" && filesSite) {
+    loadFiles();
+  }
+}
+
+document.querySelectorAll(".modal-tab").forEach((btn) => {
+  btn.addEventListener("click", () => switchEditTab(btn.dataset.tab));
+});
 
 let currentCollabs = [];
 async function loadCollaborators(siteId) {
@@ -455,21 +474,6 @@ function fileIcon(name) {
   return "·";
 }
 
-async function openFilesModal(site) {
-  filesSite = site;
-  currentFile = null;
-  $("filesModal").hidden = false;
-  $("fileMsg").textContent = "";
-  $("fileMsg").className = "form-msg";
-  await loadFiles();
-}
-
-function closeFilesModal() {
-  $("filesModal").hidden = true;
-  filesSite = null;
-  currentFile = null;
-}
-
 async function loadFiles() {
   if (!filesSite) return;
   const { data: files, ok } = await api(`/api/sites/${filesSite.id}/files`);
@@ -514,9 +518,6 @@ async function selectFile(f) {
   $("fileMsg").textContent = "";
   loadFiles();
 }
-
-$("filesClose").onclick = closeFilesModal;
-$("filesBackdrop").onclick = closeFilesModal;
 
 $("newFileBtn").onclick = async () => {
   if (!filesSite) return;

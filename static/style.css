@@ -337,7 +337,20 @@ footer { text-align: center; color: #4d5573; font-size: 12px; padding: 20px; pos
 }
 
 /* 文件管理器 */
-.files-modal-card { width: min(1000px, 100%); }
+/* 编辑弹窗标签页 */
+.edit-modal-card { width: min(1000px, 100%); }
+.modal-tabs {
+  display: flex; gap: 4px; margin: 14px 0 20px;
+  border-bottom: 1px solid var(--border);
+}
+.modal-tab {
+  background: none; border: 0; border-bottom: 2px solid transparent;
+  color: var(--muted); font-size: 14px; padding: 8px 16px 12px;
+  cursor: pointer; transition: color .15s, border-color .15s;
+}
+.modal-tab:hover { color: var(--text); }
+.modal-tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+.tab-panel { min-width: 0; }
 .files-layout {
   display: grid; grid-template-columns: 260px 1fr; gap: 18px;
   min-height: 420px;
