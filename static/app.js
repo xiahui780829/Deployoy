@@ -182,10 +182,20 @@ function formatTime(iso) {
 function renderSites() {
   const grid = $("grid");
   grid.innerHTML = "";
-  $("counter").textContent = `${lastSites.length} ${t("siteCount")}`;
-  $("empty").hidden = lastSites.length > 0;
+  const searchEl = $("siteSearch");
+  const keyword = searchEl ? (searchEl.value || "").trim().toLowerCase() : "";
+  const sites = keyword
+    ? lastSites.filter(
+        (s) =>
+          (s.name || "").toLowerCase().includes(keyword) ||
+          (s.description || "").toLowerCase().includes(keyword) ||
+          (s.owner || "").toLowerCase().includes(keyword)
+      )
+    : lastSites;
+  $("counter").textContent = `${sites.length} ${t("siteCount")}`;
+  $("empty").hidden = sites.length > 0;
 
-  lastSites.forEach((site) => {
+  sites.forEach((site) => {
     const url = siteUrl(site.id);
     const card = document.createElement("div");
     card.className = "card";
@@ -579,5 +589,13 @@ document.addEventListener("deployly:langchange", function () {
   $("copyBtn").textContent = t("copyLink");
   $("progressLabel").textContent = t("uploading");
 });
+
+const siteSearchEl = $("siteSearch");
+if (siteSearchEl) {
+  siteSearchEl.addEventListener("input", renderSites);
+  document.addEventListener("deployly:langchange", function () {
+    siteSearchEl.placeholder = t("searchMySites");
+  });
+}
 
 initUser();

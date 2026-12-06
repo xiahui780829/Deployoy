@@ -513,6 +513,18 @@ def admin_list_sites(user=Depends(require_admin)):
     return result
 
 
+@app.post("/api/admin/sites/{site_id}/pin")
+def toggle_pin_site(site_id: str, user=Depends(require_admin)):
+    """管理员置顶 / 取消置顶站点（切换状态）。"""
+    entries = load_registry()
+    entry = next((e for e in entries if e.get("id") == site_id), None)
+    if not entry:
+        raise HTTPException(404, "站点不存在")
+    entry["pinned"] = not bool(entry.get("pinned", False))
+    save_registry(entries)
+    return {"ok": True, "pinned": entry["pinned"]}
+
+
 @app.post("/api/sites/{site_id}/update")
 async def update_site(
     site_id: str,
@@ -862,7 +874,7 @@ def serve_site(site_id: str, path: str = ""):
 # 公开浏览接口（无需登录）
 # ---------------------------------------------------------------------------
 @app.get("/api/public/sites")
-def public_sites():
+def public_sites(q: str = ""):
     result = []
     for entry in load_registry():
         description = (entry.get("description") or "").strip()
@@ -878,8 +890,20 @@ def public_sites():
                 "description": description,
                 "owner": entry.get("owner", ""),
                 "created_at": entry.get("created_at", ""),
+                "pinned": bool(entry.get("pinned", False)),
             }
         )
+    # 搜索：名称 / 简介 / 作者（忽略大小写）
+    keyword = (q or "").strip().lower()
+    if keyword:
+        result = [
+            s for s in result
+            if keyword in s["name"].lower()
+            or keyword in s["description"].lower()
+            or keyword in s["owner"].lower()
+        ]
+    # 置顶优先，其次按创建时间倒序（新的在前）
+    result.sort(key=lambda s: (s["pinned"], s["created_at"]), reverse=True)
     return result
 
 

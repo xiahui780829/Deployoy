@@ -1,6 +1,7 @@
 const list = document.getElementById("list");
 const empty = document.getElementById("empty");
 const navLink = document.getElementById("navLink");
+const searchInput = document.getElementById("searchInput");
 const { t, getLang } = window.DeploylyI18n;
 
 let sites = [];
@@ -23,12 +24,29 @@ function descriptionOf(site) {
 
 function render() {
   list.innerHTML = "";
-  empty.hidden = sites.length > 0;
+  const keyword = (searchInput.value || "").trim().toLowerCase();
+  const filtered = keyword
+    ? sites.filter(
+        (s) =>
+          s.name.toLowerCase().includes(keyword) ||
+          s.description.toLowerCase().includes(keyword) ||
+          (s.owner || "").toLowerCase().includes(keyword)
+      )
+    : sites;
 
-  sites.forEach((site) => {
+  empty.hidden = filtered.length > 0;
+
+  filtered.forEach((site) => {
     const card = document.createElement("a");
-    card.className = "card";
+    card.className = "card" + (site.pinned ? " pinned" : "");
     card.href = `/sites/${encodeURIComponent(site.id)}/`;
+
+    if (site.pinned) {
+      const badge = document.createElement("span");
+      badge.className = "pin-badge";
+      badge.textContent = "★ " + t("pinned");
+      card.appendChild(badge);
+    }
 
     const title = document.createElement("h2");
     title.textContent = site.name;
@@ -51,10 +69,13 @@ async function load() {
   render();
 }
 
+searchInput.addEventListener("input", render);
+
 document.addEventListener("deployly:langchange", function () {
   fetch("/api/me").then((res) => {
     navLink.textContent = res.ok ? t("navDashboard") : t("navLogin");
   });
+  searchInput.placeholder = t("searchPlaceholder");
   render();
 });
 

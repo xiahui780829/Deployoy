@@ -90,15 +90,16 @@ function renderSites() {
   lastSites.forEach((site) => {
     const url = siteUrl(site.id);
     const card = document.createElement("div");
-    card.className = "card";
+    card.className = "card" + (site.pinned ? " pinned" : "");
     const owner = site.owner ? `<span class="owner-tag">${escapeHtml(site.owner)}</span>` : "";
+    const pinBadge = site.pinned ? `<span class="pin-badge">★ ${t("pinned")}</span>` : "";
     card.innerHTML = `
       <div class="thumb">
         ${site.has_index ? `<iframe src="${url}" loading="lazy" tabindex="-1" title="${t("preview")}"></iframe>` : ""}
         <span class="thumb-badge">${site.has_index ? t("preview") : t("noIndex")}</span>
       </div>
       <div class="card-body">
-        <div class="card-title" title="${escapeHtml(site.name)}">${escapeHtml(site.name)}${owner}</div>
+        <div class="card-title" title="${escapeHtml(site.name)}">${escapeHtml(site.name)}${owner}${pinBadge}</div>
         <div class="card-url" title="${url}">${url}</div>
         <div class="card-meta">
           <span>${site.file_count} ${t("files")}</span><span>${formatSize(site.size)}</span>
@@ -109,6 +110,7 @@ function renderSites() {
           <a class="btn btn-solid" href="${url}" target="_blank" rel="noopener">${t("visit")}</a>
           <button class="btn btn-ghost copy-card" type="button">${t("copy")}</button>
           <button class="btn btn-ghost edit-card" type="button">${t("edit")}</button>
+          <button class="btn btn-ghost pin-card" type="button">${site.pinned ? t("unpin") : t("pin")}</button>
           <button class="btn delete-btn" type="button">${t("delete")}</button>
         </div>
       </div>`;
@@ -116,6 +118,15 @@ function renderSites() {
       try { await navigator.clipboard.writeText(url); } catch (_) { prompt(t("copyPrompt"), url); }
     };
     card.querySelector(".edit-card").onclick = () => openEditModal(site);
+    card.querySelector(".pin-card").onclick = async () => {
+      const res = await api(`/api/admin/sites/${site.id}/pin`, { method: "POST" });
+      if (res.ok) {
+        showToast(res.data.pinned ? t("pinnedDone") : t("unpinnedDone"));
+        loadSites();
+      } else {
+        showToast(res.data.detail || t("operationFailed"));
+      }
+    };
     card.querySelector(".delete-btn").onclick = async () => {
       if (!confirm(t("confirmDeleteSite", { name: site.name }))) return;
       const res = await api(`/api/sites/${site.id}`, { method: "DELETE" });

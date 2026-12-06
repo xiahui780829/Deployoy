@@ -26,7 +26,30 @@ body {
 
 main { width: min(720px, 100%); }
 h1 { font-size: 26px; font-weight: 500; letter-spacing: .04em; margin-bottom: 6px; }
-.sub { font-size: 13px; color: #7d8f88; margin-bottom: 28px; }
+.sub { font-size: 13px; color: #7d8f88; margin-bottom: 20px; }
+
+.search-wrap { position: relative; margin-bottom: 22px; }
+.search-icon {
+  position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+  width: 17px; height: 17px; fill: #6d7f78; pointer-events: none;
+}
+.search-wrap input {
+  width: 100%; padding: 12px 14px 12px 42px;
+  background: #18211f; border: 1px solid rgba(232,239,233,.10);
+  border-radius: 12px; color: #e8efe9; font-size: 13px; outline: none;
+  transition: border-color .15s, background .15s;
+}
+.search-wrap input::placeholder { color: #64756e; }
+.search-wrap input:focus { border-color: rgba(111,194,168,.5); background: #1b2623; }
+.search-wrap input::-webkit-search-cancel-button { cursor: pointer; }
+
+.card.pinned { border-color: rgba(255,182,72,.32); background: #1c211d; }
+.pin-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 10px; color: #ffc266; background: rgba(255,182,72,.12);
+  border: 1px solid rgba(255,182,72,.3); border-radius: 99px;
+  padding: 3px 9px; margin-bottom: 8px;
+}
 
 .card {
   display: block;
