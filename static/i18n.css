@@ -71,6 +71,16 @@
 
 .nav { gap: 14px; align-items: center; }
 
+/* 语言菜单展开时，若遮挡主体内容则平滑下移让位 */
+body main, body .login-card, body .admin-main {
+  transition: transform .2s ease;
+}
+body.lang-menu-open main,
+body.lang-menu-open .login-card,
+body.lang-menu-open .admin-main {
+  transform: translateY(var(--lang-shift, 0));
+}
+
 
 /* ---------- 右上角开源图标 ---------- */
 .oss-icon-btn {
