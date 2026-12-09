@@ -33,6 +33,16 @@ MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 MAX_UNPACK_BYTES = 150 * 1024 * 1024
 MAX_FILE_COUNT = 800
 COOKIE_NAME = "deployly_session"
+
+# 站点主题分类（key -> 各语言显示名由前端 i18n 负责）
+SITE_TOPICS = ("game", "tool", "blog", "portfolio", "education", "business", "other")
+DEFAULT_TOPIC = "other"
+
+
+def normalize_topic(value):
+    """把主题值规范到白名单，非法值回退到默认值。"""
+    value = (value or "").strip()
+    return value if value in SITE_TOPICS else DEFAULT_TOPIC
 SESSION_TTL = 7 * 24 * 3600
 
 # 初始管理员账号：可用环境变量覆盖，首次启动时自动创建
@@ -448,6 +458,7 @@ async def upload(
     file: UploadFile = File(...),
     name: str = Form(""),
     description: str = Form(""),
+    topic: str = Form(""),
     user=Depends(require_user),
 ):
     payload = await file.read()
@@ -479,6 +490,7 @@ async def upload(
         "root": rel_root,
         "has_index": has_index,
         "source": file.filename or "index.html",
+        "topic": normalize_topic(topic),
     }
     entries = load_registry()
     entries.insert(0, entry)
@@ -495,6 +507,8 @@ def list_sites(user=Depends(require_user)):
         if not permission:
             continue
         item = dict(entry)
+        item.setdefault("topic", DEFAULT_TOPIC)
+        item["topic"] = normalize_topic(item.get("topic"))
         item["permission"] = permission
         item["can_manage"] = permission == "owner"
         result.append(item)
@@ -507,6 +521,7 @@ def admin_list_sites(user=Depends(require_admin)):
     result = []
     for entry in load_registry():
         item = dict(entry)
+        item["topic"] = normalize_topic(item.get("topic"))
         item["permission"] = "admin"
         item["can_manage"] = True
         result.append(item)
@@ -532,6 +547,7 @@ async def update_site(
     file: UploadFile = File(None),
     name: str = Form(""),
     description: str = Form(""),
+    topic: str = Form("__keep__"),
     user=Depends(require_user),
 ):
     """所有者或协作者更新站点文件与信息。"""
@@ -542,6 +558,8 @@ async def update_site(
         entry["name"] = name.strip()[:40]
     if description.strip() or description == "":
         entry["description"] = description.strip()[:120]
+    if topic != "__keep__":
+        entry["topic"] = normalize_topic(topic)
 
     if file is not None:
         payload = await file.read()
@@ -874,7 +892,7 @@ def serve_site(site_id: str, path: str = ""):
 # 公开浏览接口（无需登录）
 # ---------------------------------------------------------------------------
 @app.get("/api/public/sites")
-def public_sites(q: str = ""):
+def public_sites(q: str = "", topic: str = ""):
     result = []
     for entry in load_registry():
         description = (entry.get("description") or "").strip()
@@ -892,8 +910,13 @@ def public_sites(q: str = ""):
                 "created_at": entry.get("created_at", ""),
                 "pinned": bool(entry.get("pinned", False)),
                 "has_index": (DEPLOY_DIR / entry.get("id", "") / "index.html").is_file(),
+                "topic": normalize_topic(entry.get("topic")),
             }
         )
+    # 主题筛选
+    topic_key = (topic or "").strip()
+    if topic_key in SITE_TOPICS:
+        result = [s for s in result if s["topic"] == topic_key]
     # 搜索：名称 / 简介 / 作者（忽略大小写）
     keyword = (q or "").strip().lower()
     if keyword:

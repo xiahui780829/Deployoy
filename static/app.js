@@ -33,6 +33,11 @@ function escapeHtml(str) {
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
   );
 }
+function topicLabel(topic) {
+  const key = "topic_" + (topic || "other");
+  return t(key);
+}
+
 async function api(url, options = {}) {
   let finalUrl = url;
   if (options.params) {
@@ -89,6 +94,7 @@ function uploadFile(file) {
   form.append("file", file);
   form.append("name", siteName.value.trim());
   form.append("description", $("siteDesc").value.trim());
+  form.append("topic", $("siteTopic").value || "other");
 
   progressBox.hidden = false;
   progressFill.style.width = "0%";
@@ -109,6 +115,7 @@ function uploadFile(file) {
     if (xhr.status === 200) {
       const entry = JSON.parse(xhr.responseText);
       showResult(entry);
+      $("siteTopic").value = "";
       loadSites();
     } else {
       let msg = t("errUpload");
@@ -184,14 +191,16 @@ function renderSites() {
   grid.innerHTML = "";
   const searchEl = $("siteSearch");
   const keyword = searchEl ? (searchEl.value || "").trim().toLowerCase() : "";
-  const sites = keyword
-    ? lastSites.filter(
-        (s) =>
-          (s.name || "").toLowerCase().includes(keyword) ||
-          (s.description || "").toLowerCase().includes(keyword) ||
-          (s.owner || "").toLowerCase().includes(keyword)
-      )
-    : lastSites;
+  const topicFilter = $("siteTopicFilter") ? $("siteTopicFilter").value : "";
+  const sites = lastSites.filter((s) => {
+    if (topicFilter && (s.topic || "other") !== topicFilter) return false;
+    if (!keyword) return true;
+    return (
+      (s.name || "").toLowerCase().includes(keyword) ||
+      (s.description || "").toLowerCase().includes(keyword) ||
+      (s.owner || "").toLowerCase().includes(keyword)
+    );
+  });
   $("counter").textContent = `${sites.length} ${t("siteCount")}`;
   $("empty").hidden = sites.length > 0;
 
@@ -203,13 +212,14 @@ function renderSites() {
       ? `<span class="owner-tag">${escapeHtml(site.owner)}</span>` : "";
     const isCollab = site.permission === "edit";
     const collabTag = isCollab ? `<span class="collab-tag">${t("invitedBadge")}</span>` : "";
+    const topicTag = `<span class="topic-tag topic-${site.topic || "other"}">${topicLabel(site.topic)}</span>`;
     card.innerHTML = `
       <div class="thumb">
         ${site.has_index ? `<iframe src="${url}" loading="lazy" tabindex="-1" title="${t("preview")}"></iframe>` : ""}
         <span class="thumb-badge">${site.has_index ? t("preview") : t("noIndex")}</span>
       </div>
       <div class="card-body">
-        <div class="card-title" title="${escapeHtml(site.name)}">${escapeHtml(site.name)}${owner}${collabTag}</div>
+        <div class="card-title" title="${escapeHtml(site.name)}">${escapeHtml(site.name)}${topicTag}${owner}${collabTag}</div>
         <div class="card-url" title="${url}">${url}</div>
         <div class="card-meta">
           <span>${site.file_count} ${t("files")}</span><span>${formatSize(site.size)}</span>
@@ -312,6 +322,7 @@ async function openEditModal(site) {
   $("editName").value = site.name || "";
   $("editDesc").value = site.description && !/^由 .+ 上传的网页项目 · \d+ 个文件$/.test(site.description)
     ? site.description : "";
+  $("editTopic").value = site.topic || "other";
   $("editFile").value = "";
   $("editMsg").textContent = "";
   $("inviteMsg").textContent = "";
@@ -405,6 +416,7 @@ $("editForm").addEventListener("submit", async (event) => {
   const form = new FormData();
   form.append("name", $("editName").value.trim());
   form.append("description", $("editDesc").value.trim());
+  form.append("topic", $("editTopic").value);
   const file = $("editFile").files[0];
   if (file) form.append("file", file);
 
@@ -597,6 +609,10 @@ if (siteSearchEl) {
   document.addEventListener("deployly:langchange", function () {
     siteSearchEl.placeholder = t("searchMySites");
   });
+}
+const siteTopicFilterEl = $("siteTopicFilter");
+if (siteTopicFilterEl) {
+  siteTopicFilterEl.addEventListener("change", renderSites);
 }
 
 initUser();

@@ -313,6 +313,31 @@ footer { text-align: center; color: #4d5573; font-size: 12px; padding: 20px; pos
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
+/* 主题筛选栏 */
+.filter-bar { display: flex; gap: 12px; align-items: stretch; margin-bottom: 18px; }
+.filter-bar .search-wrap { flex: 1; margin-bottom: 0; }
+.topic-filter {
+  min-width: 140px; padding: 0 12px;
+  background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+  border-radius: 10px; color: var(--text); font-size: 13px; outline: none;
+  cursor: pointer; transition: border-color .15s;
+}
+.topic-filter:focus { border-color: #8ea0ff; }
+
+/* 主题标签 */
+.topic-tag {
+  display: inline-flex; align-items: center;
+  font-size: 10px; color: #b6c1ff; background: rgba(142,160,255,.13);
+  border: 1px solid rgba(142,160,255,.32); border-radius: 99px;
+  padding: 2px 8px; margin-left: 6px; vertical-align: middle; font-weight: 400;
+}
+.topic-tag.topic-game { color: #ffb648; background: rgba(255,182,72,.12); border-color: rgba(255,182,72,.32); }
+.topic-tag.topic-tool { color: #6fc2a8; background: rgba(111,194,168,.12); border-color: rgba(111,194,168,.32); }
+.topic-tag.topic-blog { color: #c58bff; background: rgba(197,139,255,.12); border-color: rgba(197,139,255,.32); }
+.topic-tag.topic-portfolio { color: #ff8fb1; background: rgba(255,143,177,.12); border-color: rgba(255,143,177,.32); }
+.topic-tag.topic-education { color: #6fb8ff; background: rgba(111,184,255,.12); border-color: rgba(111,184,255,.32); }
+.topic-tag.topic-business { color: #ffd166; background: rgba(255,209,102,.12); border-color: rgba(255,209,102,.32); }
+
 /* 搜索框 */
 .search-wrap { position: relative; margin: 0 0 18px; }
 .search-icon {

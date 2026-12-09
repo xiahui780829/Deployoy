@@ -2,9 +2,11 @@ const list = document.getElementById("list");
 const empty = document.getElementById("empty");
 const navLink = document.getElementById("navLink");
 const searchInput = document.getElementById("searchInput");
+const topicChips = document.getElementById("topicChips");
 const { t, getLang } = window.DeploylyI18n;
 
 let sites = [];
+let activeTopic = "";
 
 fetch("/api/me").then((res) => {
   navLink.textContent = res.ok ? t("navDashboard") : t("navLogin");
@@ -22,17 +24,22 @@ function descriptionOf(site) {
   return site.description;
 }
 
+function topicLabel(topic) {
+  return t("topic_" + (topic || "other"));
+}
+
 function render() {
   list.innerHTML = "";
   const keyword = (searchInput.value || "").trim().toLowerCase();
-  const filtered = keyword
-    ? sites.filter(
-        (s) =>
-          s.name.toLowerCase().includes(keyword) ||
-          s.description.toLowerCase().includes(keyword) ||
-          (s.owner || "").toLowerCase().includes(keyword)
-      )
-    : sites;
+  const filtered = sites.filter((s) => {
+    if (activeTopic && (s.topic || "other") !== activeTopic) return false;
+    if (!keyword) return true;
+    return (
+      s.name.toLowerCase().includes(keyword) ||
+      s.description.toLowerCase().includes(keyword) ||
+      (s.owner || "").toLowerCase().includes(keyword)
+    );
+  });
 
   empty.hidden = filtered.length > 0;
 
@@ -65,6 +72,10 @@ function render() {
     main.className = "card-main";
     const title = document.createElement("h2");
     title.textContent = site.name;
+    const tag = document.createElement("span");
+    tag.className = "topic-tag topic-" + (site.topic || "other");
+    tag.textContent = topicLabel(site.topic);
+    title.appendChild(tag);
 
     const desc = document.createElement("p");
     desc.textContent = descriptionOf(site);
@@ -86,6 +97,16 @@ async function load() {
 }
 
 searchInput.addEventListener("input", render);
+
+topicChips.querySelectorAll(".topic-chip").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    activeTopic = chip.dataset.topic;
+    topicChips.querySelectorAll(".topic-chip").forEach((c) => {
+      c.classList.toggle("active", c === chip);
+    });
+    render();
+  });
+});
 
 document.addEventListener("deployly:langchange", function () {
   fetch("/api/me").then((res) => {

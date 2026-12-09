@@ -43,6 +43,34 @@ h1 { font-size: 26px; font-weight: 500; letter-spacing: .04em; margin-bottom: 6p
 .search-wrap input:focus { border-color: rgba(111,194,168,.5); background: #1b2623; }
 .search-wrap input::-webkit-search-cancel-button { cursor: pointer; }
 
+/* 主题筛选芯片 */
+.topic-chips {
+  display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px;
+}
+.topic-chip {
+  background: #18211f; border: 1px solid rgba(232,239,233,.10);
+  color: #8fa099; border-radius: 99px; padding: 6px 14px;
+  font-size: 12px; cursor: pointer; transition: color .15s, border-color .15s, background .15s;
+}
+.topic-chip:hover { color: #d4ded8; border-color: rgba(111,194,168,.4); }
+.topic-chip.active {
+  color: #0b0e12; background: #6fc2a8; border-color: #6fc2a8; font-weight: 600;
+}
+
+/* 主题标签 */
+.topic-tag {
+  display: inline-flex; align-items: center; vertical-align: middle;
+  font-size: 10px; color: #b6c1ff; background: rgba(142,160,255,.13);
+  border: 1px solid rgba(142,160,255,.32); border-radius: 99px;
+  padding: 2px 8px; margin-left: 8px; font-weight: 400;
+}
+.topic-tag.topic-game { color: #ffb648; background: rgba(255,182,72,.12); border-color: rgba(255,182,72,.32); }
+.topic-tag.topic-tool { color: #6fc2a8; background: rgba(111,194,168,.12); border-color: rgba(111,194,168,.32); }
+.topic-tag.topic-blog { color: #c58bff; background: rgba(197,139,255,.12); border-color: rgba(197,139,255,.32); }
+.topic-tag.topic-portfolio { color: #ff8fb1; background: rgba(255,143,177,.12); border-color: rgba(255,143,177,.32); }
+.topic-tag.topic-education { color: #6fb8ff; background: rgba(111,184,255,.12); border-color: rgba(111,184,255,.32); }
+.topic-tag.topic-business { color: #ffd166; background: rgba(255,209,102,.12); border-color: rgba(255,209,102,.32); }
+
 .card.pinned { border-color: rgba(255,182,72,.32); background: #1c211d; }
 .pin-badge {
   display: inline-flex; align-items: center; gap: 4px;
