@@ -5,6 +5,7 @@ import hmac
 import io
 import json
 import os
+import re
 import secrets
 import shutil
 import time
@@ -939,21 +940,42 @@ def favicon():
     return HTMLResponse("", status_code=204)
 
 
+def serve_page(filename: str) -> HTMLResponse:
+    """读取静态 HTML，为本地 css/js 注入内容 hash，避免缓存旧版本。"""
+    html = (STATIC_DIR / filename).read_text(encoding="utf-8")
+
+    def versioned(match):
+        attr, quote, path = match.group(1), match.group(2), match.group(3)
+        clean = path.split("?")[0]
+        target = STATIC_DIR / clean.lstrip("/")
+        if target.is_file():
+            digest = hashlib.md5(target.read_bytes()).hexdigest()[:10]
+            return f'{attr}={quote}{path}?v={digest}{quote}'
+        return match.group(0)
+
+    html = re.sub(
+        r'((?:src|href))=("|\')(/[^"\']+\.(?:js|css))\2',
+        versioned,
+        html,
+    )
+    return HTMLResponse(html)
+
+
 @app.get("/login")
 def login_page():
-    return FileResponse(STATIC_DIR / "login.html")
+    return serve_page("login.html")
 
 
 @app.get("/explore")
 def explore_page():
-    return FileResponse(STATIC_DIR / "gallery.html")
+    return serve_page("gallery.html")
 
 
 @app.get("/dashboard")
 def dashboard_page(request: Request):
     if not get_current_user(request):
         return RedirectResponse("/login", status_code=302)
-    return FileResponse(STATIC_DIR / "index.html")
+    return serve_page("index.html")
 
 
 @app.get("/admin")
@@ -963,12 +985,12 @@ def admin_page(request: Request):
         return RedirectResponse("/login", status_code=302)
     if user["role"] != "admin":
         return RedirectResponse("/dashboard", status_code=302)
-    return FileResponse(STATIC_DIR / "admin.html")
+    return serve_page("admin.html")
 
 
 @app.get("/")
 def index_page():
-    return FileResponse(STATIC_DIR / "gallery.html")
+    return serve_page("gallery.html")
 
 
 app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="frontend")
