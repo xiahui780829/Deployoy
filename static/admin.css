@@ -6,6 +6,12 @@
 /* 让管理页的 header 链接与 chip 按钮对齐 */
 .topbar .user-area a.chip-btn { text-decoration: none; }
 
+/* 用户管理行的操作按钮区 */
+.user-row-actions { display: flex; gap: 8px; flex: none; }
+.user-row-actions .btn { padding: 7px 14px; font-size: 12px; }
+.rename-btn { background: rgba(124,140,255,0.1); border: 1px solid rgba(124,140,255,0.3); color: var(--accent); }
+html[data-theme="light"] .rename-btn { background: rgba(85,102,238,0.08); border-color: rgba(85,102,238,0.3); }
+
 @media (max-width: 600px) {
   .admin-hero h1 { font-size: 34px; }
 }

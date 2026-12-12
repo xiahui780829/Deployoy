@@ -332,6 +332,67 @@ def create_user(
     return {"username": username, "role": role}
 
 
+@app.put("/api/users/{username}")
+def rename_user(
+    username: str,
+    new_username: str = Form(...),
+    admin=Depends(require_admin),
+):
+    """管理员修改用户名，并同步会话、站点归属/协作与邀请中的引用。"""
+    new_username = new_username.strip()
+    if not 1 <= len(new_username) <= 32:
+        raise HTTPException(400, "用户名长度需在 1-32 位之间")
+    if new_username == username:
+        return {"ok": True, "username": username, "unchanged": True}
+
+    users = load_json(USERS_FILE, [])
+    target = next((u for u in users if u["username"] == username), None)
+    if not target:
+        raise HTTPException(404, "用户不存在")
+    if any(u["username"] == new_username for u in users):
+        raise HTTPException(400, "用户名已存在")
+
+    # 1) 用户表改名（保留原密码哈希与角色）
+    target["username"] = new_username
+    save_json(USERS_FILE, users)
+
+    # 2) 同步所有该用户的会话，避免改名后自己或他人被登出
+    sessions = load_json(SESSIONS_FILE, {})
+    for info in sessions.values():
+        if info.get("username") == username:
+            info["username"] = new_username
+    save_json(SESSIONS_FILE, sessions)
+
+    # 3) 同步站点的拥有者与协作者引用
+    entries = load_registry()
+    changed = False
+    for entry in entries:
+        if entry.get("owner") == username:
+            entry["owner"] = new_username
+            changed = True
+        collabs = entry.get("collaborators") or []
+        if username in collabs:
+            entry["collaborators"] = [new_username if c == username else c for c in collabs]
+            changed = True
+    if changed:
+        save_registry(entries)
+
+    # 4) 同步邀请的发出者 / 接收者引用
+    invites = load_invites()
+    invite_changed = False
+    for invite in invites:
+        if invite.get("to") == username:
+            invite["to"] = new_username
+            invite_changed = True
+        if invite.get("from") == username:
+            invite["from"] = new_username
+            invite_changed = True
+    if invite_changed:
+        save_invites(invites)
+
+    return {"ok": True, "username": new_username}
+
+
 @app.delete("/api/users/{username}")
 def delete_user(username: str, admin=Depends(require_admin)):
     if username == admin["username"]:

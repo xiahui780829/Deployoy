@@ -278,11 +278,32 @@ function renderUsers() {
         <span class="role-badge ${user.role === "admin" ? "admin" : ""}">${user.role === "admin" ? t("adminRole") : t("user")}</span>
         <span class="user-date">${formatTime(user.created_at)}</span>
       </div>
-      <button class="btn btn-danger ${self ? "disabled" : ""}" type="button" ${self ? "disabled" : ""}>
-        ${self ? t("currentAccount") : t("delete")}
-      </button>`;
+      <div class="user-row-actions">
+        <button class="btn btn-ghost rename-btn" type="button">${t("rename")}</button>
+        <button class="btn btn-danger delete-btn ${self ? "disabled" : ""}" type="button" ${self ? "disabled" : ""}>
+          ${self ? t("currentAccount") : t("delete")}
+        </button>
+      </div>`;
+    row.querySelector(".rename-btn").onclick = async () => {
+      const input = prompt(t("renamePrompt"), user.username);
+      if (input === null) return;
+      const newName = input.trim();
+      if (!newName || newName === user.username) return;
+      const form = new FormData();
+      form.append("new_username", newName);
+      const res = await api(`/api/users/${encodeURIComponent(user.username)}`, { method: "PUT", body: form });
+      if (res.ok) {
+        if (self) { currentUser.username = res.data.username; updateUserChip(); }
+        invitableUsers = [];
+        showToast(t("renamed"));
+        loadUsers();
+        loadSites();
+      } else {
+        showToast(res.data.detail || t("renameFailed"));
+      }
+    };
     if (!self) {
-      row.querySelector("button").onclick = async () => {
+      row.querySelector(".delete-btn").onclick = async () => {
         if (!confirm(t("confirmDeleteUser", { name: user.username }))) return;
         const res = await api(`/api/users/${encodeURIComponent(user.username)}`, { method: "DELETE" });
         if (!res.ok) alert(res.data.detail || t("deleteFailed"));
