@@ -10,6 +10,10 @@ let currentCollabs = [];
 
 const siteUrl = (id) => `${location.origin}/sites/${id}/`;
 
+function topicLabel(topic) {
+  return t("topic_" + (topic || "other"));
+}
+
 function escapeHtml(str) {
   return String(str).replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
@@ -93,13 +97,14 @@ function renderSites() {
     card.className = "card" + (site.pinned ? " pinned" : "");
     const owner = site.owner ? `<span class="owner-tag">${escapeHtml(site.owner)}</span>` : "";
     const pinBadge = site.pinned ? `<span class="pin-badge">★ ${t("pinned")}</span>` : "";
+    const topicTag = `<span class="topic-tag topic-${site.topic || "other"}">${topicLabel(site.topic)}</span>`;
     card.innerHTML = `
       <div class="thumb">
         ${site.has_index ? `<iframe src="${url}" loading="lazy" tabindex="-1" title="${t("preview")}"></iframe>` : ""}
         <span class="thumb-badge">${site.has_index ? t("preview") : t("noIndex")}</span>
       </div>
       <div class="card-body">
-        <div class="card-title" title="${escapeHtml(site.name)}">${escapeHtml(site.name)}${owner}${pinBadge}</div>
+        <div class="card-title" title="${escapeHtml(site.name)}">${escapeHtml(site.name)}${owner}${topicTag}${pinBadge}</div>
         <div class="card-url" title="${url}">${url}</div>
         <div class="card-meta">
           <span>${site.file_count} ${t("files")}</span><span>${formatSize(site.size)}</span>
@@ -151,6 +156,7 @@ async function openEditModal(site) {
   $("editName").value = site.name || "";
   $("editDesc").value = site.description && !/^由 .+ 上传的网页项目 · \d+ 个文件$/.test(site.description)
     ? site.description : "";
+  $("editTopic").value = site.topic || "other";
   $("editFile").value = "";
   $("editMsg").textContent = "";
   $("inviteMsg").textContent = "";
@@ -220,6 +226,7 @@ $("editForm").addEventListener("submit", async (event) => {
   const form = new FormData();
   form.append("name", $("editName").value.trim());
   form.append("description", $("editDesc").value.trim());
+  form.append("topic", $("editTopic").value);
   const file = $("editFile").files[0];
   if (file) form.append("file", file);
 

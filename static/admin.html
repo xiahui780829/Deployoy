@@ -90,6 +90,17 @@
         <form class="edit-form" id="editForm">
           <label><span data-i18n="siteName">站点名称</span><input id="editName" maxlength="40" /></label>
           <label><span data-i18n="siteDescLabel">项目简介</span><input id="editDesc" maxlength="120" /></label>
+          <label><span data-i18n="topicLabel">主题分类</span>
+            <select id="editTopic">
+              <option value="game" data-i18n="topic_game">游戏</option>
+              <option value="tool" data-i18n="topic_tool">工具</option>
+              <option value="blog" data-i18n="topic_blog">博客</option>
+              <option value="portfolio" data-i18n="topic_portfolio">作品集</option>
+              <option value="education" data-i18n="topic_education">教育</option>
+              <option value="business" data-i18n="topic_business">商业</option>
+              <option value="other" data-i18n="topic_other">其他</option>
+            </select>
+          </label>
           <label class="file-row">
             <span data-i18n="replaceFile">替换文件（可选，不传则保留原文件）</span>
             <input type="file" id="editFile" accept=".zip,.html,.htm" />
