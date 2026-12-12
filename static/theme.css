@@ -120,6 +120,7 @@ html[data-theme="light"] .lang-menu-item.active { background: rgba(85, 102, 238,
 /* ---------- 公开广场 gallery.css 独立配色覆盖 ---------- */
 html[data-theme="light"] .nav a { color: #69728c; }
 html[data-theme="light"] .nav a:hover { color: var(--text); }
+html[data-theme="light"] .gallery-brand { color: var(--text); }
 html[data-theme="light"] .search-icon { fill: #929aaf; }
 html[data-theme="light"] .search-wrap input::placeholder { color: #929aaf; }
 html[data-theme="light"] .topic-chip { background: #ffffff; border-color: var(--border); color: #69728c; }

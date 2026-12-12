@@ -23,6 +23,15 @@ body {
 }
 .nav a { color: #7d8f88; text-decoration: none; transition: color .15s; }
 .nav a:hover { color: #e8efe9; }
+.gallery-brand {
+  display: inline-flex; align-items: center; gap: 9px;
+  margin-right: auto; font-weight: 700; font-size: 15px;
+  letter-spacing: -.2px; color: #e8efe9; text-decoration: none;
+}
+.gallery-brand .brand-logo {
+  width: 28px; height: 28px; border-radius: 8px; object-fit: cover;
+  box-shadow: 0 3px 12px rgba(124, 140, 255, .35);
+}
 
 main { width: min(720px, 100%); }
 h1 { font-size: 26px; font-weight: 500; letter-spacing: .04em; margin-bottom: 6px; }

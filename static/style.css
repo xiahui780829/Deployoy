@@ -55,6 +55,7 @@ body {
   display: grid; place-items: center; font-weight: 800; font-size: 16px;
   box-shadow: 0 4px 18px rgba(124, 140, 255, 0.4);
 }
+.logo.brand-logo { display: block; object-fit: cover; padding: 0; }
 .brand-name { font-size: 18px; font-weight: 700; letter-spacing: -0.3px; }
 .tag {
   font-size: 12px; color: var(--muted); border: 1px solid var(--border);

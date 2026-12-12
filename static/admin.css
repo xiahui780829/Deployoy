@@ -12,6 +12,33 @@
 .rename-btn { background: rgba(124,140,255,0.1); border: 1px solid rgba(124,140,255,0.3); color: var(--accent); }
 html[data-theme="light"] .rename-btn { background: rgba(85,102,238,0.08); border-color: rgba(85,102,238,0.3); }
 
+/* 网站品牌设定 */
+.brand-panel { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; }
+.brand-preview {
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  min-width: 150px; padding: 22px 20px; border-radius: 16px;
+  background: rgba(124,140,255,.06); border: 1px solid var(--border);
+}
+.brand-preview-chip {
+  width: 56px; height: 56px; border-radius: 16px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  display: grid; place-items: center; font-weight: 800; font-size: 26px;
+  box-shadow: 0 6px 22px rgba(124,140,255,.35); overflow: hidden;
+}
+.brand-preview-chip .brand-logo { width: 100%; height: 100%; object-fit: cover; }
+.brand-preview-name { font-weight: 700; font-size: 15px; color: var(--text); max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brand-form { flex: 1; min-width: 260px; display: flex; flex-direction: column; gap: 14px; }
+.brand-form label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+.brand-form input[type="text"], .brand-form input:not([type]) {
+  background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+  padding: 10px 12px; color: var(--text); font-size: 14px; outline: none;
+}
+.brand-form input[type="file"] { font-size: 13px; color: var(--muted); }
+.brand-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.brand-actions .btn { padding: 9px 18px; }
+html[data-theme="light"] .brand-preview { background: rgba(85,102,238,.05); }
+
 @media (max-width: 600px) {
   .admin-hero h1 { font-size: 34px; }
+  .brand-panel { gap: 18px; }
 }

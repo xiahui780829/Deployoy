@@ -52,6 +52,37 @@
       </div>
     </section>
 
+    <section class="admin-panel" id="brandPanel">
+      <div class="section-head">
+        <div>
+          <h2 data-i18n="brandTitle">网站品牌</h2>
+          <p data-i18n="brandDesc">自定义网站名称与 Logo，保存后全站所有页面即时生效。</p>
+        </div>
+      </div>
+      <div class="panel brand-panel">
+        <div class="brand-preview">
+          <div class="brand-preview-chip">
+            <img id="brandPreviewLogo" alt="" hidden />
+            <span class="brand-preview-fallback" id="brandPreviewLetter">D</span>
+          </div>
+          <span class="brand-preview-name" id="brandPreviewName">Deployly</span>
+        </div>
+        <form class="brand-form" id="brandForm">
+          <label><span data-i18n="brandSiteTitle">网站标题</span>
+            <input id="brandTitleInput" maxlength="40" data-i18n-ph="brandTitlePh" placeholder="网站名称" />
+          </label>
+          <label><span data-i18n="brandLogoLabel">网站 Logo（可选）</span>
+            <input type="file" id="brandLogoInput" accept=".png,.jpg,.jpeg,.gif,.webp,.svg" />
+          </label>
+          <div class="brand-actions">
+            <button class="btn" type="submit" data-i18n="save">保存更改</button>
+            <button class="btn btn-ghost" type="button" id="brandRemoveLogo" data-i18n="brandRemoveLogo">移除 Logo</button>
+          </div>
+          <div class="form-msg" id="brandMsg"></div>
+        </form>
+      </div>
+    </section>
+
     <section class="admin-panel" id="adminPanel">
       <div class="section-head">
         <div>

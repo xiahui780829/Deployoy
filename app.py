@@ -12,6 +12,7 @@ import time
 import uuid
 import zipfile
 from datetime import datetime
+from html import escape as html_escape
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
@@ -26,8 +27,11 @@ REGISTRY = DEPLOY_DIR / "registry.json"
 USERS_FILE = DATA_DIR / "users.json"
 SESSIONS_FILE = DATA_DIR / "sessions.json"
 INVITES_FILE = DATA_DIR / "invites.json"
+BRAND_FILE = DATA_DIR / "brand.json"
+BRAND_DIR = DATA_DIR / "brand"
+DEFAULT_SITE_TITLE = "Deployly"
 
-for directory in (DEPLOY_DIR, STATIC_DIR, DATA_DIR):
+for directory in (DEPLOY_DIR, STATIC_DIR, DATA_DIR, BRAND_DIR):
     directory.mkdir(exist_ok=True)
 
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
@@ -84,6 +88,30 @@ def load_invites():
 
 def save_invites(invites):
     save_json(INVITES_FILE, invites)
+
+
+def load_brand():
+    """网站品牌设定：标题与 Logo。"""
+    cfg = load_json(BRAND_FILE, {}) or {}
+    return {
+        "site_title": str(cfg.get("site_title") or DEFAULT_SITE_TITLE).strip()[:40] or DEFAULT_SITE_TITLE,
+        "logo": str(cfg.get("logo") or "").strip(),
+    }
+
+
+def save_brand(cfg):
+    save_json(BRAND_FILE, cfg)
+
+
+def brand_public():
+    """返回给前端的公开品牌信息（含带版本号的 Logo URL）。"""
+    cfg = load_brand()
+    logo_name = cfg["logo"]
+    logo_url = ""
+    if logo_name and (BRAND_DIR / logo_name).is_file():
+        version = hashlib.md5((BRAND_DIR / logo_name).read_bytes()).hexdigest()[:10]
+        logo_url = f"/api/brand/logo?v={version}"
+    return {"site_title": cfg["site_title"], "logo_url": logo_url, "has_logo": bool(logo_url)}
 
 
 # ---------------------------------------------------------------------------
@@ -276,6 +304,76 @@ def change_password(
 # ---------------------------------------------------------------------------
 # 管理员：用户管理
 # ---------------------------------------------------------------------------
+# 网站品牌设定
+# ---------------------------------------------------------------------------
+ALLOWED_LOGO_EXTS = {"png", "jpg", "jpeg", "gif", "webp", "svg"}
+MAX_LOGO_BYTES = 2 * 1024 * 1024
+
+
+@app.get("/api/brand")
+def get_brand():
+    return brand_public()
+
+
+@app.put("/api/brand")
+def update_brand_title(site_title: str = Form(""), admin=Depends(require_admin)):
+    cfg = load_brand()
+    title = (site_title or "").strip()[:40]
+    if not title:
+        raise HTTPException(400, "站点标题不能为空")
+    cfg["site_title"] = title
+    save_brand(cfg)
+    return brand_public()
+
+
+@app.post("/api/brand/logo")
+async def upload_brand_logo(logo: UploadFile = File(...), admin=Depends(require_admin)):
+    filename = logo.filename or ""
+    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+    if ext not in ALLOWED_LOGO_EXTS:
+        raise HTTPException(400, "仅支持 png / jpg / jpeg / gif / webp / svg 图片")
+    content = await logo.read(MAX_LOGO_BYTES + 1)
+    if len(content) > MAX_LOGO_BYTES:
+        raise HTTPException(400, "Logo 图片不能超过 2MB")
+    if not content:
+        raise HTTPException(400, "图片内容为空")
+    # 删除旧 Logo（任意扩展名），保留单一当前 Logo
+    for old in BRAND_DIR.glob("logo.*"):
+        old.unlink(missing_ok=True)
+    target = BRAND_DIR / f"logo.{ext}"
+    target.write_bytes(content)
+    cfg = load_brand()
+    cfg["logo"] = target.name
+    save_brand(cfg)
+    return brand_public()
+
+
+@app.delete("/api/brand/logo")
+def remove_brand_logo(admin=Depends(require_admin)):
+    for old in BRAND_DIR.glob("logo.*"):
+        old.unlink(missing_ok=True)
+    cfg = load_brand()
+    cfg["logo"] = ""
+    save_brand(cfg)
+    return brand_public()
+
+
+@app.get("/api/brand/logo")
+def serve_brand_logo():
+    cfg = load_brand()
+    name = cfg["logo"]
+    if not name or not re.fullmatch(r"logo\.[A-Za-z0-9]+", name):
+        raise HTTPException(404, "未设置 Logo")
+    target = BRAND_DIR / name
+    if not target.is_file():
+        raise HTTPException(404, "Logo 不存在")
+    media = {
+        "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg",
+        "gif": "image/gif", "webp": "image/webp", "svg": "image/svg+xml",
+    }.get(name.rsplit(".", 1)[-1].lower(), "application/octet-stream")
+    return FileResponse(target, media_type=media)
+
+
 @app.get("/api/users")
 def list_users(admin=Depends(require_admin)):
     users = load_json(USERS_FILE, [])
@@ -1002,7 +1100,7 @@ def favicon():
 
 
 def serve_page(filename: str) -> HTMLResponse:
-    """读取静态 HTML，为本地 css/js 注入内容 hash，避免缓存旧版本。"""
+    """读取静态 HTML，为本地 css/js 注入内容 hash，避免缓存旧版本；并套用网站品牌。"""
     html = (STATIC_DIR / filename).read_text(encoding="utf-8")
 
     def versioned(match):
@@ -1019,6 +1117,36 @@ def serve_page(filename: str) -> HTMLResponse:
         versioned,
         html,
     )
+
+    # --- 套用全站品牌（标题 + Logo）---
+    brand = brand_public()
+    title = html_escape(brand["site_title"])
+    # 1) 浏览器标签标题：把默认 Deployly / projects 换成自定义标题
+    html = html.replace("<title>Deployly", f"<title>{title}")
+    html = html.replace("Deployly</title>", f"{title}</title>")
+    html = html.replace("<title>projects", f"<title>{title}")
+    html = html.replace("projects · 网页项目合集</title>", f"{title} · 网页项目合集</title>")
+    # 2) 顶栏品牌名称
+    html = html.replace(
+        '<span class="brand-name">Deployly</span>',
+        f'<span class="brand-name">{title}</span>',
+    )
+    # 3) Logo：有上传则用图片替换字母 D
+    if brand["has_logo"]:
+        logo_img = (
+            f'<img class="logo brand-logo" src="{brand["logo_url"]}" '
+            f'alt="{title}" />'
+        )
+        html = html.replace('<span class="logo">D</span>', logo_img)
+    # 4) 广场页无顶栏品牌，注入一个品牌标识到 nav
+    if filename == "gallery.html":
+        brand_chip = (
+            f'<a class="gallery-brand" href="/">'
+            f'{logo_img if brand["has_logo"] else ""}'
+            f'<span>{title}</span></a>'
+        )
+        html = html.replace('<nav class="nav">', f'<nav class="nav">\n    {brand_chip}', 1)
+
     return HTMLResponse(html)
 
 

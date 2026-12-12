@@ -82,7 +82,78 @@ async function initUser() {
   };
   loadSites();
   loadUsers();
+  loadBrand();
 }
+
+// ---------- 网站品牌设定 ----------
+function renderBrandPreview(title, logoUrl) {
+  const name = $("brandPreviewName");
+  const img = $("brandPreviewLogo");
+  const letter = $("brandPreviewLetter");
+  name.textContent = title || "Deployly";
+  if (logoUrl) {
+    img.src = logoUrl;
+    img.hidden = false;
+    letter.hidden = true;
+  } else {
+    img.hidden = true;
+    letter.hidden = false;
+  }
+}
+
+async function loadBrand() {
+  const { data } = await api("/api/brand");
+  $("brandTitleInput").value = data.site_title || "";
+  renderBrandPreview(data.site_title, data.logo_url);
+}
+
+$("brandForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const msg = $("brandMsg");
+  msg.className = "form-msg";
+  msg.textContent = "";
+  const title = $("brandTitleInput").value.trim();
+  if (!title) {
+    msg.className = "form-msg err";
+    msg.textContent = t("brandTitleRequired");
+    return;
+  }
+  const form = new FormData();
+  form.append("site_title", title);
+  const res = await api("/api/brand", { method: "PUT", body: form });
+  if (!res.ok) {
+    msg.className = "form-msg err";
+    msg.textContent = res.data.detail || t("operationFailed");
+    return;
+  }
+  const file = $("brandLogoInput").files[0];
+  if (file) {
+    const logoForm = new FormData();
+    logoForm.append("logo", file);
+    const logoRes = await fetch("/api/brand/logo", { method: "POST", body: logoForm });
+    if (!logoRes.ok) {
+      const err = await logoRes.json().catch(() => ({}));
+      msg.className = "form-msg err";
+      msg.textContent = err.detail || t("operationFailed");
+      return;
+    }
+    Object.assign(res.data, await logoRes.json());
+    $("brandLogoInput").value = "";
+  }
+  msg.className = "form-msg ok";
+  msg.textContent = t("updated");
+  renderBrandPreview(res.data.site_title, res.data.logo_url);
+  showToast(t("updated"));
+});
+
+$("brandRemoveLogo").addEventListener("click", async () => {
+  const res = await api("/api/brand/logo", { method: "DELETE" });
+  if (res.ok) {
+    $("brandLogoInput").value = "";
+    renderBrandPreview(res.data.site_title, res.data.logo_url);
+    showToast(t("brandLogoRemoved"));
+  }
+});
 
 // ---------- 全站站点管理 ----------
 function renderSites() {
@@ -347,6 +418,7 @@ document.addEventListener("deployly:langchange", function () {
   renderSites();
   renderUsers();
   if (editingSite) renderCollabList();
+  loadBrand();
 });
 
 initUser();
