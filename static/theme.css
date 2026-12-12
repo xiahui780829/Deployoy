@@ -1,0 +1,134 @@
+/* ============================================================
+   Deployly 浅色主题
+   仅在 <html data-theme="light"> 时生效，深色为默认。
+   ============================================================ */
+html[data-theme="light"] {
+  --bg: #f3f5fb;
+  --panel: rgba(255, 255, 255, 0.86);
+  --panel-solid: #ffffff;
+  --border: rgba(24, 32, 58, 0.12);
+  --border-hover: rgba(92, 104, 230, 0.55);
+  --text: #1b2338;
+  --muted: #69728c;
+  --accent: #5566ee;
+  --accent-2: #8a4fd6;
+  --green: #1faa73;
+  --red: #e0485f;
+  color-scheme: light;
+}
+
+html[data-theme="light"] body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* 背景光斑：浅色下降低浓度 */
+html[data-theme="light"] .glow { opacity: 0.28; }
+html[data-theme="light"] .glow-a { background: #8a93f7; }
+html[data-theme="light"] .glow-b { background: #bf8bf0; opacity: 0.22; }
+
+/* 通用文本 / 徽标 */
+html[data-theme="light"] .tag { background: rgba(24, 32, 58, 0.04); }
+html[data-theme="light"] .eyebrow { color: #5560c4; border-color: rgba(85, 102, 238, 0.3); background: rgba(85, 102, 238, 0.08); }
+html[data-theme="light"] .sub { color: var(--muted); }
+html[data-theme="light"] footer { color: #9aa2b6; }
+
+/* 上传区 */
+html[data-theme="light"] .upload-card.dragover { background: rgba(85, 102, 238, 0.1); }
+html[data-theme="light"] .upload-icon { background: rgba(85, 102, 238, 0.1); color: var(--accent); }
+html[data-theme="light"] .controls input[type="text"],
+html[data-theme="light"] .panel label input,
+html[data-theme="light"] .panel label select,
+html[data-theme="light"] .login-card input,
+html[data-theme="light"] .edit-form input,
+html[data-theme="light"] .invite-form input {
+  background: #ffffff;
+  color: var(--text);
+}
+html[data-theme="light"] .controls input::placeholder { color: #929aaf; }
+html[data-theme="light"] .btn-ghost { background: rgba(24, 32, 58, 0.04); }
+
+/* 结果 / 错误提示 */
+html[data-theme="light"] .result { background: rgba(31, 170, 115, 0.08); border-color: rgba(31, 170, 115, 0.28); }
+html[data-theme="light"] .result-icon { background: rgba(31, 170, 115, 0.16); }
+html[data-theme="light"] .result-url { color: #12855c; }
+html[data-theme="light"] .error { background: rgba(224, 72, 95, 0.08); border-color: rgba(224, 72, 95, 0.3); color: #b83248; }
+
+/* 卡片 / 缩略图 */
+html[data-theme="light"] .card { background: var(--panel-solid); border-color: var(--border); }
+html[data-theme="light"] .thumb,
+html[data-theme="light"] .card-thumb { background: linear-gradient(135deg, #e2e6f4, #efe2f4); }
+html[data-theme="light"] .empty-icon { color: #aeb6cc; }
+html[data-theme="light"] .delete-btn,
+html[data-theme="light"] .btn-danger { background: rgba(224, 72, 95, 0.08); border-color: rgba(224, 72, 95, 0.3); color: #c4354b; }
+
+/* 顶栏用户区 */
+html[data-theme="light"] .user-chip { background: rgba(24, 32, 58, 0.04); }
+html[data-theme="light"] .role-badge { color: var(--accent); background: rgba(85, 102, 238, 0.12); }
+html[data-theme="light"] .role-badge.admin { color: #a9761b; background: rgba(232, 168, 51, 0.16); }
+html[data-theme="light"] .chip-btn { background: rgba(24, 32, 58, 0.04); }
+html[data-theme="light"] .user-row { background: rgba(24, 32, 58, 0.03); }
+html[data-theme="light"] .owner-tag { color: var(--accent); background: rgba(85, 102, 238, 0.1); }
+
+/* 邀请 / 协作 */
+html[data-theme="light"] .invite-row { background: rgba(85, 102, 238, 0.06); border-color: rgba(85, 102, 238, 0.22); }
+html[data-theme="light"] .collab-tag { color: #12855c; background: rgba(31, 170, 115, 0.1); }
+
+/* 弹窗 / 编辑器 */
+html[data-theme="light"] .modal-backdrop { background: rgba(24, 32, 58, 0.55); }
+html[data-theme="light"] .modal-card { background: #ffffff; box-shadow: 0 30px 90px rgba(24, 32, 58, 0.22); }
+html[data-theme="light"] .file-row input::file-selector-button { background: rgba(85, 102, 238, 0.12); border-color: rgba(85, 102, 238, 0.32); color: var(--accent); }
+html[data-theme="light"] .toast { background: #ffffff; color: var(--text); border-color: rgba(85, 102, 238, 0.4); box-shadow: 0 12px 36px rgba(24, 32, 58, 0.18); }
+html[data-theme="light"] .files-sidebar { background: rgba(24, 32, 58, 0.02); }
+html[data-theme="light"] .file-item:hover { background: rgba(24, 32, 58, 0.05); }
+html[data-theme="light"] .file-item.active { background: rgba(85, 102, 238, 0.12); border-color: rgba(85, 102, 238, 0.32); color: var(--accent); }
+html[data-theme="light"] .editor-path { color: var(--accent); }
+html[data-theme="light"] .file-editor { background: #fafbff; color: var(--text); }
+
+/* 主题标签：加深文字以保证浅底可读 */
+html[data-theme="light"] .topic-tag { color: #5560c4; background: rgba(85, 102, 238, 0.1); border-color: rgba(85, 102, 238, 0.28); }
+html[data-theme="light"] .topic-tag.topic-game { color: #a86a12; background: rgba(230, 150, 30, 0.12); border-color: rgba(230, 150, 30, 0.3); }
+html[data-theme="light"] .topic-tag.topic-tool { color: #1a8a6a; background: rgba(111, 194, 168, 0.16); border-color: rgba(111, 194, 168, 0.4); }
+html[data-theme="light"] .topic-tag.topic-blog { color: #8a45c7; background: rgba(197, 139, 255, 0.14); border-color: rgba(197, 139, 255, 0.34); }
+html[data-theme="light"] .topic-tag.topic-portfolio { color: #c4456e; background: rgba(255, 143, 177, 0.16); border-color: rgba(255, 143, 177, 0.4); }
+html[data-theme="light"] .topic-tag.topic-education { color: #2a72bd; background: rgba(111, 184, 255, 0.16); border-color: rgba(111, 184, 255, 0.4); }
+html[data-theme="light"] .topic-tag.topic-business { color: #a8801a; background: rgba(255, 209, 102, 0.2); border-color: rgba(255, 209, 102, 0.45); }
+html[data-theme="light"] .pin-badge { color: #a9761b; background: rgba(232, 168, 51, 0.14); border-color: rgba(232, 168, 51, 0.38); }
+
+/* 搜索 / 筛选 */
+html[data-theme="light"] .search-wrap input,
+html[data-theme="light"] .topic-filter { background: #ffffff; color: var(--text); }
+html[data-theme="light"] .search-wrap input:focus,
+html[data-theme="light"] .topic-filter:focus { background: #ffffff; }
+
+/* ---------- 登录页内联样式覆盖 ---------- */
+html[data-theme="light"] .login-card { box-shadow: 0 24px 70px rgba(24, 32, 58, 0.14); }
+html[data-theme="light"] .login-hint b { color: var(--accent); }
+html[data-theme="light"] .login-browse { color: #12855c; }
+
+/* ---------- 语言菜单 / 开源按钮 ---------- */
+html[data-theme="light"] .lang-btn,
+html[data-theme="light"] .oss-icon-btn { background: rgba(24, 32, 58, 0.04); }
+html[data-theme="light"] .lang-btn:hover,
+html[data-theme="light"] .lang-btn[aria-expanded="true"],
+html[data-theme="light"] .oss-icon-btn:hover { border-color: rgba(85, 102, 238, 0.5); background: rgba(85, 102, 238, 0.08); }
+html[data-theme="light"] .lang-menu { background: #ffffff; border-color: var(--border); box-shadow: 0 18px 44px rgba(24, 32, 58, 0.18); }
+html[data-theme="light"] .lang-menu-item { color: #333c55; }
+html[data-theme="light"] .lang-menu-item:hover { background: rgba(24, 32, 58, 0.06); }
+html[data-theme="light"] .lang-menu-item.active { background: rgba(85, 102, 238, 0.12); color: var(--accent); }
+
+/* ---------- 公开广场 gallery.css 独立配色覆盖 ---------- */
+html[data-theme="light"] .nav a { color: #69728c; }
+html[data-theme="light"] .nav a:hover { color: var(--text); }
+html[data-theme="light"] .search-icon { fill: #929aaf; }
+html[data-theme="light"] .search-wrap input::placeholder { color: #929aaf; }
+html[data-theme="light"] .topic-chip { background: #ffffff; border-color: var(--border); color: #69728c; }
+html[data-theme="light"] .topic-chip:hover { color: var(--text); border-color: rgba(31, 170, 115, 0.5); }
+html[data-theme="light"] .topic-chip.active { color: #ffffff; background: #199e74; border-color: #199e74; }
+html[data-theme="light"] .card p { color: #69728c; }
+html[data-theme="light"] .card .go { color: #12855c; }
+html[data-theme="light"] .card.pinned { background: #fffdf6; }
+html[data-theme="light"] .empty { color: #69728c; }
+
+/* 主题切换按钮图标 */
+[data-theme-toggle] svg { width: 17px; height: 17px; display: block; }
