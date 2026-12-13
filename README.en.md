@@ -73,6 +73,56 @@ ADMIN_USERNAME=myadmin ADMIN_PASSWORD=mysecret python app.py
 - Session: server-side random token + HttpOnly cookie, 7 days
 - Storage: local JSON files and directories, no external database
 
+## Docker deployment (including Feiniu NAS)
+
+The repository uses branches to separate deployment flavors: `main` is the pure web edition, and **all Docker / NAS files live only on the `docker` branch**. Switch to that branch before deploying:
+
+```bash
+git clone https://github.com/xiahui780829/Deployoy.git
+cd Deployoy
+git checkout docker
+```
+
+That branch contains `Dockerfile`, `docker-compose.yml`, `.dockerignore`, and a ready-to-use `deployly-nas.zip`.
+
+### Option 1: Docker Compose (generic Linux / server)
+
+```bash
+# 1. Edit docker-compose.yml and change ADMIN_PASSWORD to a strong password
+
+# 2. Start in the background and build the image
+docker compose up -d --build
+```
+
+Then open <http://SERVER_IP:3000>.
+
+Key points in `docker-compose.yml`:
+
+| Setting | Description |
+| --- | --- |
+| Port `3000:3000` | Host 3000 mapped to the container; to change it, update both `ports` and the `PORT` environment variable |
+| `restart: unless-stopped` | Start on boot and restart automatically on failure |
+| `./app.py` / `./static` read-only mounts | Update code by replacing files and restarting the container — no image rebuild needed |
+| `./data` / `./deployments` mounts | User data and uploaded sites persist on the host |
+
+Common commands:
+
+```bash
+docker compose logs -f      # follow logs
+docker compose restart      # restart
+docker compose down         # stop and remove containers
+```
+
+### Option 2: Feiniu NAS (fnOS)
+
+1. Create a folder on the NAS, for example `/docker/deployly`.
+2. Upload and extract `deployly-nas.zip` from the `docker` branch into that folder (it contains `app.py`, `static/`, `Dockerfile`, `docker-compose.yml`, etc.).
+3. Edit `docker-compose.yml` and change `ADMIN_PASSWORD` to a strong password.
+4. Open the NAS **Docker / Container Manager** → **Compose / Project** → create a new project, pick the folder above, and start it.
+5. Visit `http://NAS_IP:3000` in a browser.
+
+> An admin account is created on first run — change the default password promptly. The `data/` and `deployments/` directories are created automatically on first start to persist user data and uploaded sites.
+
 ## Deploying to Cloudflare Workers?
 
 **Short answer: the current version cannot be deployed to Cloudflare Workers as-is.**

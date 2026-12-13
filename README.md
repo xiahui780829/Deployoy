@@ -76,6 +76,56 @@ ADMIN_USERNAME=myadmin ADMIN_PASSWORD=mysecret python app.py
 - 会话：服务端随机 Token + HttpOnly Cookie，7 天有效
 - 存储：本地 JSON 文件与目录，无外部数据库依赖
 
+## Docker 部署（含飞牛 NAS）
+
+仓库用分支区分部署方式：`main` 分支是纯网页版源码，**Docker / NAS 相关文件只放在 `docker` 分支**。部署前请先切换到该分支：
+
+```bash
+git clone https://github.com/xiahui780829/Deployoy.git
+cd Deployoy
+git checkout docker
+```
+
+该分支包含 `Dockerfile`、`docker-compose.yml`、`.dockerignore`，以及打包好的 `deployly-nas.zip`。
+
+### 方式一：Docker Compose（通用 Linux / 服务器）
+
+```bash
+# 1. 编辑 docker-compose.yml，把 ADMIN_PASSWORD 改成强密码
+
+# 2. 后台启动并构建镜像
+docker compose up -d --build
+```
+
+然后打开 <http://服务器IP:3000>。
+
+`docker-compose.yml` 要点：
+
+| 配置项 | 说明 |
+| --- | --- |
+| 端口 `3000:3000` | 宿主 3000 映射到容器；如需换端口，请同时修改 `ports` 与环境变量 `PORT` |
+| `restart: unless-stopped` | 开机自启、异常自动重启 |
+| `./app.py` / `./static` 只读挂载 | 更新代码后替换文件并重启容器即可，无需重建镜像 |
+| `./data` / `./deployments` 挂载 | 用户数据与上传站点持久化保存在宿主目录 |
+
+常用命令：
+
+```bash
+docker compose logs -f      # 查看日志
+docker compose restart      # 重启
+docker compose down         # 停止并移除容器
+```
+
+### 方式二：飞牛 NAS（fnOS）
+
+1. 在 NAS 上新建文件夹，例如 `/docker/deployly`。
+2. 将 `docker` 分支里的 `deployly-nas.zip` 上传并解压到该文件夹（内含 `app.py`、`static/`、`Dockerfile`、`docker-compose.yml` 等）。
+3. 编辑 `docker-compose.yml`，把 `ADMIN_PASSWORD` 改成强密码。
+4. 打开飞牛 NAS 的 **Docker / 容器管理** → **Compose / 项目** → 新建项目，目录选择刚才的文件夹，点击启动。
+5. 浏览器访问 `http://NAS的IP:3000`。
+
+> 首次启动会自动创建管理员账号，请及时修改默认密码。`data/` 与 `deployments/` 目录会在首次启动时自动生成，用于持久化用户数据和上传的站点。
+
 ## 部署到 Cloudflare Workers？
 
 **结论：当前版本无法直接部署到 Cloudflare Workers。**
