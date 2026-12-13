@@ -4,77 +4,7 @@
 
 **語言 / Language：** [简体中文](README.md) · [繁體中文](README.zh-TW.md) · [English](README.en.md)
 
-## 功能
 
-- **上傳即部署**：上傳 `.zip` 壓縮檔或單一 `.html` 檔案，自動產生網站連結 `/sites/<站点ID>/`
-- **公開瀏覽**：首頁 `/` 與 `/explore` 無需登入，可查看所有人上傳的項目並點進去造訪
-- **登入攔截**：上傳與後台管理必須登入；**不提供註冊**，帳號只能由管理員建立
-- **管理員管理**：建立/刪除使用者、分配角色、查看所有網站
-- **權限隔離**：一般使用者只能看到並刪除自己的網站
-- **項目簡介**：上傳時可填寫簡介，顯示在公開瀏覽頁；未填寫則自動產生預設描述
-- **帳號設定**：任何登入使用者都可修改自己的密碼
-- **多語言介面**：瀏覽頁、後台與登入頁皆支援簡體中文 / English 切換，選擇會儲存在瀏覽器本機
-
-## 快速開始
-
-```bash
-# 安裝依賴
-pip install -r requirements.txt
-
-# 啟動服務（預設 3000 連接埠，可用 PORT 環境變數覆蓋）
-python app.py
-```
-
-開啟 <http://localhost:3000> 即可看到公開瀏覽頁。
-
-首次啟動會自動建立管理員帳號：
-
-| 使用者名稱 | 密碼 |
-| --- | --- |
-| `admin` | `admin123` |
-
-也可以透過環境變數指定初始管理員：
-
-```bash
-ADMIN_USERNAME=myadmin ADMIN_PASSWORD=mysecret python app.py
-```
-
-> 登入後請盡快在「帳號設定」修改預設密碼。
-
-## 頁面路由
-
-| 路徑 | 說明 | 是否需要登入 |
-| --- | --- | --- |
-| `/`、`/explore` | 公開項目瀏覽頁 | 否 |
-| `/sites/<站点ID>/` | 已部署的網站 | 否 |
-| `/login` | 登入 | 否 |
-| `/dashboard` | 上傳與管理後台 | 是 |
-
-## 目錄結構
-
-```
-.
-├── app.py                  # FastAPI 後端：認證、使用者管理、上傳部署、網站託管
-├── requirements.txt        # 依賴清單
-├── README.md / README.zh-TW.md / README.en.md
-├── static/
-│   ├── index.html          # 管理後台頁面
-│   ├── app.js / style.css  # 後台邏輯與樣式
-│   ├── login.html / login.js
-│   ├── gallery.html / gallery.css / gallery.js   # 公開瀏覽頁
-│   └── i18n.js / i18n.css  # 多語言切換
-├── data/                   # 執行期資料（使用者、工作階段），已加入 .gitignore
-└── deployments/            # 上傳後部署的網站檔案，已加入 .gitignore
-```
-
-## 技術實作
-
-- 後端：Python + FastAPI + Uvicorn
-- 前端：原生 HTML / CSS / JavaScript，無需建置步驟
-- 多語言：前端字典 + `localStorage` 保存，不依賴後端
-- 密碼：PBKDF2-HMAC-SHA256 加鹽雜湊
-- 工作階段：伺服器端隨機 Token + HttpOnly Cookie，有效期 7 天
-- 儲存：本機 JSON 檔案與目錄，無外部資料庫依賴
 
 ## Docker 部署（含飛牛 NAS）
 
