@@ -38,6 +38,32 @@ html[data-theme="light"] .rename-btn { background: rgba(85,102,238,0.08); border
 .brand-actions .btn { padding: 9px 18px; }
 html[data-theme="light"] .brand-preview { background: rgba(85,102,238,.05); }
 
+/* 主题管理 */
+.topic-manager { display: flex; flex-direction: column; gap: 18px; }
+.topic-manager-list { display: flex; flex-direction: column; gap: 8px; }
+.topic-manager-row {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 10px 14px; border-radius: 10px;
+  background: rgba(124,140,255,.05); border: 1px solid var(--border);
+}
+.topic-manager-name { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--text); }
+.topic-manager-key { font-size: 12px; color: var(--muted); margin-left: auto; }
+.topic-manager-badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; }
+.topic-manager-badge.builtin { background: rgba(124,140,255,.14); color: var(--accent); }
+.topic-manager-badge.custom { background: rgba(31,170,115,.14); color: #1faa73; }
+.topic-manager-row .btn { padding: 6px 12px; font-size: 12px; flex: none; }
+.topic-manager-locked { font-size: 12px; color: var(--muted); flex: none; padding: 6px 10px; opacity: .65; }
+.topic-add-form { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.topic-add-form label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); flex: 1; min-width: 160px; }
+.topic-add-form input {
+  background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+  padding: 9px 12px; color: var(--text); font-size: 14px; outline: none;
+}
+.topic-add-form .btn { padding: 9px 18px; }
+.topic-add-form .form-msg { flex-basis: 100%; }
+html[data-theme="light"] .topic-manager-row { background: rgba(85,102,238,.04); }
+html[data-theme="light"] .topic-manager-badge.custom { color: #12855c; }
+
 @media (max-width: 600px) {
   .admin-hero h1 { font-size: 34px; }
   .brand-panel { gap: 18px; }

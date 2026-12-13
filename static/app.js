@@ -10,6 +10,7 @@ const progressLabel = $("progressLabel");
 const resultBox = $("result");
 const errorBox = $("error");
 const { t, getLang } = window.DeploylyI18n;
+const Topics = window.DeploylyTopics;
 
 let currentUser = null;
 let lastSites = [];
@@ -34,8 +35,18 @@ function escapeHtml(str) {
   );
 }
 function topicLabel(topic) {
-  const key = "topic_" + (topic || "other");
-  return t(key);
+  return Topics.label(topic || "other");
+}
+
+function refreshTopicSelects() {
+  Topics.fillSelect($("siteTopic"), { includeBlank: true, blankText: t("topicLabel") });
+  Topics.fillSelect($("siteTopicFilter"), { includeBlank: true, blankText: t("allTopics") });
+  Topics.fillSelect($("editTopic"));
+  // 若筛选主题已不存在则回退
+  if ($("siteTopicFilter") && $("siteTopicFilter").value && !Topics.find($("siteTopicFilter").value)) {
+    $("siteTopicFilter").value = "";
+  }
+  renderSites();
 }
 
 async function api(url, options = {}) {
@@ -212,7 +223,7 @@ function renderSites() {
       ? `<span class="owner-tag">${escapeHtml(site.owner)}</span>` : "";
     const isCollab = site.permission === "edit";
     const collabTag = isCollab ? `<span class="collab-tag">${t("invitedBadge")}</span>` : "";
-    const topicTag = `<span class="topic-tag topic-${site.topic || "other"}">${topicLabel(site.topic)}</span>`;
+    const topicTag = `<span class="topic-tag topic-${Topics.cssClass(site.topic || "other")}">${topicLabel(site.topic)}</span>`;
     card.innerHTML = `
       <div class="thumb">
         ${site.has_index ? `<iframe src="${url}" loading="lazy" tabindex="-1" title="${t("preview")}"></iframe>` : ""}
@@ -593,7 +604,7 @@ $("deleteFileBtn").onclick = async () => {
 
 document.addEventListener("deployly:langchange", function () {
   updateUserChip();
-  renderSites();
+  refreshTopicSelects();
   renderInvites();
   if (editingSite) renderCollabList();
   if (lastEntry && !resultBox.hidden) {
@@ -615,4 +626,6 @@ if (siteTopicFilterEl) {
   siteTopicFilterEl.addEventListener("change", renderSites);
 }
 
+Topics.subscribe(() => refreshTopicSelects());
+Topics.load();
 initUser();

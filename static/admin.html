@@ -83,6 +83,29 @@
       </div>
     </section>
 
+    <section class="admin-panel" id="topicPanel">
+      <div class="section-head">
+        <div>
+          <h2 data-i18n="topicManagerTitle">主题管理</h2>
+          <p data-i18n="topicManagerDesc">添加或删除站点主题分类，变更会同步到全站的上传与筛选选单。</p>
+        </div>
+        <span class="counter" id="topicCount">0</span>
+      </div>
+      <div class="panel topic-manager">
+        <div class="topic-manager-list" id="topicManagerList"></div>
+        <form class="topic-add-form" id="topicAddForm">
+          <label><span data-i18n="topicKeyLabel">主题标识（英文）</span>
+            <input id="newTopicKey" data-i18n-ph="topicKeyPh" placeholder="例如：music" maxlength="24" required />
+          </label>
+          <label><span data-i18n="topicNameLabel">主题名称</span>
+            <input id="newTopicLabel" data-i18n-ph="topicNamePh" placeholder="例如：音乐" maxlength="20" required />
+          </label>
+          <button class="btn" type="submit" data-i18n="topicAdd">添加主题</button>
+          <div class="form-msg" id="topicMsg"></div>
+        </form>
+      </div>
+    </section>
+
     <section class="admin-panel" id="adminPanel">
       <div class="section-head">
         <div>
@@ -160,6 +183,7 @@
   </div>
 
   <script src="/i18n.js"></script>
+  <script src="/topics.js"></script>
   <script src="/admin.js"></script>
 </body>
 </html>

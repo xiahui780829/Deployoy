@@ -29,6 +29,7 @@ SESSIONS_FILE = DATA_DIR / "sessions.json"
 INVITES_FILE = DATA_DIR / "invites.json"
 BRAND_FILE = DATA_DIR / "brand.json"
 BRAND_DIR = DATA_DIR / "brand"
+TOPICS_FILE = DATA_DIR / "topics.json"
 DEFAULT_SITE_TITLE = "Deployly"
 
 for directory in (DEPLOY_DIR, STATIC_DIR, DATA_DIR, BRAND_DIR):
@@ -39,15 +40,41 @@ MAX_UNPACK_BYTES = 150 * 1024 * 1024
 MAX_FILE_COUNT = 800
 COOKIE_NAME = "deployly_session"
 
-# 站点主题分类（key -> 各语言显示名由前端 i18n 负责）
-SITE_TOPICS = ("game", "tool", "blog", "portfolio", "education", "business", "other")
+# 站点主题分类：内置主题 + 管理员自定义主题
+BUILTIN_TOPICS = ("game", "tool", "blog", "portfolio", "education", "business", "other")
 DEFAULT_TOPIC = "other"
+TOPIC_KEY_RE = re.compile(r"^[a-z][a-z0-9_-]{0,23}$")
+
+
+def load_custom_topics():
+    """返回管理员自定义主题列表：[{key, label}, ...]。"""
+    items = load_json(TOPICS_FILE, [])
+    result = []
+    seen = set()
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
+            continue
+        key = str(item.get("key") or "").strip()
+        label = str(item.get("label") or "").strip()[:20]
+        if key in BUILTIN_TOPICS or key in seen or not label:
+            continue
+        result.append({"key": key, "label": label})
+        seen.add(key)
+    return result
+
+
+def save_custom_topics(topics):
+    save_json(TOPICS_FILE, topics)
+
+
+def all_topic_keys():
+    return list(BUILTIN_TOPICS) + [t["key"] for t in load_custom_topics()]
 
 
 def normalize_topic(value):
     """把主题值规范到白名单，非法值回退到默认值。"""
     value = (value or "").strip()
-    return value if value in SITE_TOPICS else DEFAULT_TOPIC
+    return value if value in all_topic_keys() else DEFAULT_TOPIC
 SESSION_TTL = 7 * 24 * 3600
 
 # 初始管理员账号：可用环境变量覆盖，首次启动时自动创建
@@ -372,6 +399,71 @@ def serve_brand_logo():
         "gif": "image/gif", "webp": "image/webp", "svg": "image/svg+xml",
     }.get(name.rsplit(".", 1)[-1].lower(), "application/octet-stream")
     return FileResponse(target, media_type=media)
+
+
+# ---------------------------------------------------------------------------
+# 站点主题分类管理
+# ---------------------------------------------------------------------------
+def topics_public():
+    """返回全部主题：内置（由前端 i18n 翻译）+ 管理员自定义（带 label）。"""
+    result = [
+        {"key": key, "label": "", "builtin": True}
+        for key in BUILTIN_TOPICS
+    ]
+    result.extend({"key": t["key"], "label": t["label"], "builtin": False}
+                  for t in load_custom_topics())
+    counts = {}
+    for entry in load_registry():
+        key = normalize_topic(entry.get("topic"))
+        counts[key] = counts.get(key, 0) + 1
+    for item in result:
+        item["count"] = counts.get(item["key"], 0)
+    return result
+
+
+@app.get("/api/topics")
+def list_topics():
+    return topics_public()
+
+
+@app.post("/api/topics")
+def add_topic(key: str = Form(""), label: str = Form(""), admin=Depends(require_admin)):
+    key = (key or "").strip().lower()
+    label = (label or "").strip()[:20]
+    if not TOPIC_KEY_RE.fullmatch(key):
+        raise HTTPException(400, "主题标识只能包含小写字母、数字、下划线或连字符，且以字母开头（最长 24 位）")
+    if key in BUILTIN_TOPICS:
+        raise HTTPException(400, "该主题已存在（内置主题）")
+    if not label:
+        raise HTTPException(400, "主题名称不能为空")
+    topics = load_custom_topics()
+    if any(t["key"] == key for t in topics):
+        raise HTTPException(400, "该主题已存在")
+    if any(t["label"] == label for t in topics):
+        raise HTTPException(400, "主题名称已存在")
+    topics.append({"key": key, "label": label})
+    save_custom_topics(topics)
+    return topics_public()
+
+
+@app.delete("/api/topics/{key}")
+def delete_topic(key: str, admin=Depends(require_admin)):
+    if key in BUILTIN_TOPICS or key == DEFAULT_TOPIC:
+        raise HTTPException(400, "内置主题不可删除")
+    topics = load_custom_topics()
+    if not any(t["key"] == key for t in topics):
+        raise HTTPException(404, "主题不存在")
+    save_custom_topics([t for t in topics if t["key"] != key])
+    # 使用该主题的站点回退到默认主题
+    entries = load_registry()
+    changed = False
+    for entry in entries:
+        if entry.get("topic") == key:
+            entry["topic"] = DEFAULT_TOPIC
+            changed = True
+    if changed:
+        save_registry(entries)
+    return topics_public()
 
 
 @app.get("/api/users")
@@ -1073,9 +1165,9 @@ def public_sites(q: str = "", topic: str = ""):
                 "topic": normalize_topic(entry.get("topic")),
             }
         )
-    # 主题筛选
+    # 主题筛选（内置与自定义主题均可筛选）
     topic_key = (topic or "").strip()
-    if topic_key in SITE_TOPICS:
+    if topic_key in all_topic_keys():
         result = [s for s in result if s["topic"] == topic_key]
     # 搜索：名称 / 简介 / 作者（忽略大小写）
     keyword = (q or "").strip().lower()

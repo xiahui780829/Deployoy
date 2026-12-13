@@ -4,6 +4,7 @@ const navLink = document.getElementById("navLink");
 const searchInput = document.getElementById("searchInput");
 const topicChips = document.getElementById("topicChips");
 const { t, getLang } = window.DeploylyI18n;
+const Topics = window.DeploylyTopics;
 
 let sites = [];
 let activeTopic = "";
@@ -25,7 +26,7 @@ function descriptionOf(site) {
 }
 
 function topicLabel(topic) {
-  return t("topic_" + (topic || "other"));
+  return Topics.label(topic || "other");
 }
 
 function render() {
@@ -73,7 +74,7 @@ function render() {
     const title = document.createElement("h2");
     title.textContent = site.name;
     const tag = document.createElement("span");
-    tag.className = "topic-tag topic-" + (site.topic || "other");
+    tag.className = "topic-tag topic-" + Topics.cssClass(site.topic || "other");
     tag.textContent = topicLabel(site.topic);
     title.appendChild(tag);
 
@@ -98,14 +99,19 @@ async function load() {
 
 searchInput.addEventListener("input", render);
 
-topicChips.querySelectorAll(".topic-chip").forEach((chip) => {
-  chip.addEventListener("click", () => {
-    activeTopic = chip.dataset.topic;
-    topicChips.querySelectorAll(".topic-chip").forEach((c) => {
-      c.classList.toggle("active", c === chip);
-    });
+function renderChips() {
+  Topics.fillChips(topicChips, activeTopic, (key) => {
+    activeTopic = key;
+    renderChips();
     render();
   });
+}
+
+Topics.subscribe(() => {
+  // 若当前筛选的主题已被删除，回退到全部
+  if (activeTopic && !Topics.find(activeTopic)) activeTopic = "";
+  renderChips();
+  render();
 });
 
 document.addEventListener("deployly:langchange", function () {
@@ -113,7 +119,9 @@ document.addEventListener("deployly:langchange", function () {
     navLink.textContent = res.ok ? t("navDashboard") : t("navLogin");
   });
   searchInput.placeholder = t("searchPlaceholder");
+  renderChips();
   render();
 });
 
+Topics.load();
 load();

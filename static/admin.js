@@ -1,5 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const { t, getLang } = window.DeploylyI18n;
+const Topics = window.DeploylyTopics;
 
 let currentUser = null;
 let lastSites = [];
@@ -11,7 +12,7 @@ let currentCollabs = [];
 const siteUrl = (id) => `${location.origin}/sites/${id}/`;
 
 function topicLabel(topic) {
-  return t("topic_" + (topic || "other"));
+  return Topics.label(topic || "other");
 }
 
 function escapeHtml(str) {
@@ -83,6 +84,7 @@ async function initUser() {
   loadSites();
   loadUsers();
   loadBrand();
+  Topics.load();
 }
 
 // ---------- 网站品牌设定 ----------
@@ -155,6 +157,66 @@ $("brandRemoveLogo").addEventListener("click", async () => {
   }
 });
 
+// ---------- 主题管理 ----------
+function renderTopicManager() {
+  const list = $("topicManagerList");
+  if (!list) return;
+  const topics = Topics.all();
+  $("topicCount").textContent = `${topics.length} ${t("topicCountUnit")}`;
+  list.innerHTML = "";
+  topics.forEach((item) => {
+    const row = document.createElement("div");
+    row.className = "topic-manager-row";
+    const name = item.builtin ? t("topic_" + item.key) : item.label;
+    const badge = item.builtin
+      ? `<span class="topic-manager-badge builtin">${t("topicBuiltin")}</span>`
+      : `<span class="topic-manager-badge custom">${t("topicCustom")}</span>`;
+    const delBtn = item.builtin
+      ? `<span class="topic-manager-locked" title="${t("topicBuiltinHint")}">${t("topicNoDelete")}</span>`
+      : `<button class="btn btn-danger delete-topic" type="button" data-key="${escapeHtml(item.key)}">${t("delete")}</button>`;
+    row.innerHTML = `
+      <span class="topic-manager-name"><span class="topic-tag topic-${Topics.cssClass(item.key)}">${escapeHtml(name)}</span>${badge}</span>
+      <span class="topic-manager-key">${escapeHtml(item.key)} · ${item.count} ${t("files")}</span>
+      ${delBtn}`;
+    const btn = row.querySelector(".delete-topic");
+    if (btn) {
+      btn.onclick = async () => {
+        if (!confirm(t("confirmDeleteTopic", { name }))) return;
+        const res = await api(`/api/topics/${encodeURIComponent(item.key)}`, { method: "DELETE" });
+        if (res.ok) {
+          await Topics.load(true);
+          showToast(t("topicDeleted"));
+        } else {
+          showToast(res.data.detail || t("operationFailed"));
+        }
+      };
+    }
+    list.appendChild(row);
+  });
+}
+
+$("topicAddForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const msg = $("topicMsg");
+  msg.className = "form-msg";
+  msg.textContent = "";
+  const form = new FormData();
+  form.append("key", $("newTopicKey").value.trim());
+  form.append("label", $("newTopicLabel").value.trim());
+  const res = await api("/api/topics", { method: "POST", body: form });
+  if (res.ok) {
+    msg.className = "form-msg ok";
+    msg.textContent = t("topicAdded");
+    $("newTopicKey").value = "";
+    $("newTopicLabel").value = "";
+    await Topics.load(true);
+    showToast(t("topicAdded"));
+  } else {
+    msg.className = "form-msg err";
+    msg.textContent = res.data.detail || t("operationFailed");
+  }
+});
+
 // ---------- 全站站点管理 ----------
 function renderSites() {
   const grid = $("grid");
@@ -168,7 +230,7 @@ function renderSites() {
     card.className = "card" + (site.pinned ? " pinned" : "");
     const owner = site.owner ? `<span class="owner-tag">${escapeHtml(site.owner)}</span>` : "";
     const pinBadge = site.pinned ? `<span class="pin-badge">★ ${t("pinned")}</span>` : "";
-    const topicTag = `<span class="topic-tag topic-${site.topic || "other"}">${topicLabel(site.topic)}</span>`;
+    const topicTag = `<span class="topic-tag topic-${Topics.cssClass(site.topic || "other")}">${topicLabel(site.topic)}</span>`;
     card.innerHTML = `
       <div class="thumb">
         ${site.has_index ? `<iframe src="${url}" loading="lazy" tabindex="-1" title="${t("preview")}"></iframe>` : ""}
@@ -227,7 +289,8 @@ async function openEditModal(site) {
   $("editName").value = site.name || "";
   $("editDesc").value = site.description && !/^由 .+ 上传的网页项目 · \d+ 个文件$/.test(site.description)
     ? site.description : "";
-  $("editTopic").value = site.topic || "other";
+  Topics.fillSelect($("editTopic"));
+  $("editTopic").value = Topics.find(site.topic) ? site.topic : "other";
   $("editFile").value = "";
   $("editMsg").textContent = "";
   $("inviteMsg").textContent = "";
@@ -419,6 +482,13 @@ document.addEventListener("deployly:langchange", function () {
   renderUsers();
   if (editingSite) renderCollabList();
   loadBrand();
+  renderTopicManager();
+});
+
+Topics.subscribe(() => {
+  if (editingSite) Topics.fillSelect($("editTopic"));
+  renderSites();
+  renderTopicManager();
 });
 
 initUser();
