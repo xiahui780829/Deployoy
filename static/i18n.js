@@ -650,31 +650,11 @@
     return lang;
   }
 
-  function syncMenuSpacing() {
-    // 菜单展开时把页面主体下移，避免浮层遮挡搜索框等交互元素。
-    // 仅在菜单与主体内容水平重叠且垂直遮挡时计算偏移量。
-    const openMenu = document.querySelector(".lang-menu:not([hidden])");
-    const body = document.body;
-    if (!openMenu) {
-      body.classList.remove("lang-menu-open");
-      body.style.removeProperty("--lang-shift");
-      return;
-    }
-    const main = body.querySelector("main, .login-card, .admin-main");
-    if (!main) return;
-    const m = openMenu.getBoundingClientRect();
-    const c = main.getBoundingClientRect();
-    const horizontalOverlap = m.right > c.left && m.left < c.right;
-    const shift = horizontalOverlap && m.bottom > c.top ? Math.ceil(m.bottom - c.top + 16) : 0;
-    body.style.setProperty("--lang-shift", shift + "px");
-    body.classList.toggle("lang-menu-open", shift > 0);
-  }
-
   function closeMenus(except) {
+    // 语言菜单以浮层方式覆盖内容，不做位移；关闭其它菜单即可。
     document.querySelectorAll(".lang-menu").forEach((menu) => {
       if (menu !== except) menu.hidden = true;
     });
-    syncMenuSpacing();
   }
 
   function buildMenu(trigger) {
@@ -699,7 +679,6 @@
         e.stopPropagation();
         setLang(code);
         menu.hidden = true;
-        syncMenuSpacing();
       });
       menu.appendChild(item);
     });
@@ -709,7 +688,6 @@
       const willOpen = menu.hidden;
       closeMenus(menu);
       menu.hidden = !willOpen;
-      syncMenuSpacing();
     });
 
     trigger.parentNode.insertBefore(wrap, trigger);
@@ -724,7 +702,6 @@
     document.addEventListener("click", function () {
       closeMenus();
     });
-    window.addEventListener("resize", syncMenuSpacing);
   });
 
   window.DeploylyI18n = { t, apply, setLang, getLang };
