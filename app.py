@@ -583,6 +583,35 @@ def rename_user(
     return {"ok": True, "username": new_username}
 
 
+@app.put("/api/users/{username}/role")
+def update_user_role(
+    username: str,
+    role: str = Form(...),
+    admin=Depends(require_admin),
+):
+    """管理员修改用户身份（普通用户 / 管理员），保护最后一个管理员不被降级。"""
+    if role not in ("user", "admin"):
+        raise HTTPException(400, "角色无效")
+
+    users = load_json(USERS_FILE, [])
+    target = next((u for u in users if u["username"] == username), None)
+    if not target:
+        raise HTTPException(404, "用户不存在")
+
+    # 降级管理员时，必须保证至少还剩一个管理员
+    if target["role"] == "admin" and role == "user":
+        admin_count = sum(1 for u in users if u["role"] == "admin")
+        if admin_count <= 1:
+            raise HTTPException(400, "不能降级最后一个管理员")
+
+    if target["role"] == role:
+        return {"ok": True, "username": username, "role": role, "unchanged": True}
+
+    target["role"] = role
+    save_json(USERS_FILE, users)
+    return {"ok": True, "username": username, "role": role}
+
+
 @app.delete("/api/users/{username}")
 def delete_user(username: str, admin=Depends(require_admin)):
     if username == admin["username"]:
