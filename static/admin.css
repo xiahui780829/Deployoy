@@ -11,6 +11,8 @@
 .user-row-actions .btn { padding: 7px 14px; font-size: 12px; }
 .rename-btn { background: rgba(124,140,255,0.1); border: 1px solid rgba(124,140,255,0.3); color: var(--accent); }
 html[data-theme="light"] .rename-btn { background: rgba(85,102,238,0.08); border-color: rgba(85,102,238,0.3); }
+.role-btn { background: rgba(31,170,115,0.1); border: 1px solid rgba(31,170,115,0.3); color: #1faa73; }
+html[data-theme="light"] .role-btn { background: rgba(18,133,92,0.08); border-color: rgba(18,133,92,0.3); color: #12855c; }
 
 /* 网站品牌设定 */
 .brand-panel { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; }

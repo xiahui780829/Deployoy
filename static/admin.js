@@ -414,6 +414,10 @@ function renderUsers() {
       </div>
       <div class="user-row-actions">
         <button class="btn btn-ghost rename-btn" type="button">${t("rename")}</button>
+        <button class="btn btn-ghost role-btn ${user.role === "admin" && self ? "disabled" : ""}" type="button"
+          ${user.role === "admin" && self ? "disabled" : ""} title="${user.role === "admin" ? t("setUser") : t("setAdmin")}">
+          ${user.role === "admin" ? t("setUser") : t("setAdmin")}
+        </button>
         <button class="btn btn-danger delete-btn ${self ? "disabled" : ""}" type="button" ${self ? "disabled" : ""}>
           ${self ? t("currentAccount") : t("delete")}
         </button>
@@ -436,6 +440,24 @@ function renderUsers() {
         showToast(res.data.detail || t("renameFailed"));
       }
     };
+    const canChangeRole = !(user.role === "admin" && self);
+    if (canChangeRole) {
+      row.querySelector(".role-btn").onclick = async () => {
+        const nextRole = user.role === "admin" ? "user" : "admin";
+        const confirmKey = nextRole === "admin" ? "confirmSetAdmin" : "confirmSetUser";
+        if (!confirm(t(confirmKey, { name: user.username }))) return;
+        const form = new FormData();
+        form.append("role", nextRole);
+        const res = await api(`/api/users/${encodeURIComponent(user.username)}/role`, { method: "PUT", body: form });
+        if (res.ok) {
+          showToast(t("roleUpdated"));
+          loadUsers();
+          loadSites();
+        } else {
+          showToast(res.data.detail || t("roleUpdateFailed"));
+        }
+      };
+    }
     if (!self) {
       row.querySelector(".delete-btn").onclick = async () => {
         if (!confirm(t("confirmDeleteUser", { name: user.username }))) return;
