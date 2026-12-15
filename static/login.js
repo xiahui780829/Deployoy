@@ -23,8 +23,13 @@ form.addEventListener("submit", async (event) => {
     }
     let message = t("loginFailed");
     try {
-      message = (await res.json()).detail || message;
-    } catch (_) {}
+      const body = await res.json();
+      // 403 表示账号被封号，显示本地化提示而非后端原文
+      message = res.status === 403 ? t("accountBanned") : (body.detail || message);
+    } catch (_) {
+      if (res.status === 403) message = t("accountBanned");
+    }
+    errorBox.classList.toggle("banned", res.status === 403);
     errorBox.textContent = message;
     errorBox.hidden = false;
   } catch (_) {
