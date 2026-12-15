@@ -169,8 +169,15 @@ def init_auth():
                 "salt": salt,
                 "password_hash": digest,
                 "created_at": datetime.now().isoformat(timespec="seconds"),
+                "banned": False,
             }
         )
+        save_json(USERS_FILE, users)
+
+    # 向后兼容：历史用户补上 banned 字段
+    if any("banned" not in u for u in users):
+        for u in users:
+            u.setdefault("banned", False)
         save_json(USERS_FILE, users)
 
     entries = load_registry()
@@ -201,6 +208,11 @@ def get_current_user(request: Request):
     users = load_json(USERS_FILE, [])
     user = next((u for u in users if u["username"] == info.get("username")), None)
     if not user:
+        return None
+    if user.get("banned"):
+        # 账号被封，立即让会话失效
+        sessions.pop(token, None)
+        save_json(SESSIONS_FILE, sessions)
         return None
     return {"username": user["username"], "role": user["role"]}
 
@@ -269,6 +281,9 @@ def login(username: str = Form(...), password: str = Form(...)):
     user = next((u for u in users if u["username"] == username.strip()), None)
     if not user or not verify_password(password, user["salt"], user["password_hash"]):
         raise HTTPException(401, "用户名或密码错误")
+    if user.get("banned"):
+        # 403 + 特定标记，便于前端显示「已被封号」提示
+        raise HTTPException(403, "账号已被封号，请联系管理员")
 
     token = secrets.token_urlsafe(32)
     sessions = load_json(SESSIONS_FILE, {})
@@ -474,6 +489,7 @@ def list_users(admin=Depends(require_admin)):
             "username": u["username"],
             "role": u["role"],
             "created_at": u.get("created_at", ""),
+            "banned": bool(u.get("banned", False)),
         }
         for u in users
     ]
@@ -516,6 +532,7 @@ def create_user(
             "salt": salt,
             "password_hash": digest,
             "created_at": datetime.now().isoformat(timespec="seconds"),
+            "banned": False,
         }
     )
     save_json(USERS_FILE, users)
@@ -610,6 +627,47 @@ def update_user_role(
     target["role"] = role
     save_json(USERS_FILE, users)
     return {"ok": True, "username": username, "role": role}
+
+
+@app.put("/api/users/{username}/ban")
+def ban_user(
+    username: str,
+    banned: bool = Form(...),
+    admin=Depends(require_admin),
+):
+    """管理员封号/解封。封号时清除该用户所有会话，立即下线。"""
+    if username == admin["username"]:
+        raise HTTPException(400, "不能封号当前登录的账号")
+
+    users = load_json(USERS_FILE, [])
+    target = next((u for u in users if u["username"] == username), None)
+    if not target:
+        raise HTTPException(404, "用户不存在")
+
+    # 封号管理员时，必须保证至少还剩一个可用管理员
+    if banned and target["role"] == "admin":
+        active_admins = sum(
+            1 for u in users
+            if u["role"] == "admin" and not u.get("banned", False)
+        )
+        if active_admins <= 1:
+            raise HTTPException(400, "不能封号最后一个可用的管理员")
+
+    if bool(target.get("banned", False)) == banned:
+        return {"ok": True, "username": username, "banned": banned, "unchanged": True}
+
+    target["banned"] = banned
+    save_json(USERS_FILE, users)
+
+    # 封号时清除该用户的所有会话，使其立即下线
+    if banned:
+        sessions = load_json(SESSIONS_FILE, {})
+        for token, info in list(sessions.items()):
+            if info.get("username") == username:
+                sessions.pop(token, None)
+        save_json(SESSIONS_FILE, sessions)
+
+    return {"ok": True, "username": username, "banned": banned}
 
 
 @app.delete("/api/users/{username}")

@@ -408,8 +408,9 @@ function renderUsers() {
     const self = user.username === currentUser.username;
     row.innerHTML = `
       <div class="user-row-info">
-        <span class="user-name">${escapeHtml(user.username)}</span>
+        <span class="user-name ${user.banned ? "banned-name" : ""}">${escapeHtml(user.username)}</span>
         <span class="role-badge ${user.role === "admin" ? "admin" : ""}">${user.role === "admin" ? t("adminRole") : t("user")}</span>
+        ${user.banned ? `<span class="banned-badge">${t("bannedBadge")}</span>` : ""}
         <span class="user-date">${formatTime(user.created_at)}</span>
       </div>
       <div class="user-row-actions">
@@ -417,6 +418,9 @@ function renderUsers() {
         <button class="btn btn-ghost role-btn ${user.role === "admin" && self ? "disabled" : ""}" type="button"
           ${user.role === "admin" && self ? "disabled" : ""} title="${user.role === "admin" ? t("setUser") : t("setAdmin")}">
           ${user.role === "admin" ? t("setUser") : t("setAdmin")}
+        </button>
+        <button class="btn btn-ghost ban-btn ${self ? "disabled" : ""}" type="button" ${self ? "disabled" : ""}>
+          ${user.banned ? t("unban") : t("ban")}
         </button>
         <button class="btn btn-danger delete-btn ${self ? "disabled" : ""}" type="button" ${self ? "disabled" : ""}>
           ${self ? t("currentAccount") : t("delete")}
@@ -459,6 +463,22 @@ function renderUsers() {
       };
     }
     if (!self) {
+      const banBtn = row.querySelector(".ban-btn");
+      banBtn.onclick = async () => {
+        const nextBanned = !user.banned;
+        const confirmKey = nextBanned ? "confirmBan" : "confirmUnban";
+        if (!confirm(t(confirmKey, { name: user.username }))) return;
+        const form = new FormData();
+        form.append("banned", nextBanned ? "true" : "false");
+        const res = await api(`/api/users/${encodeURIComponent(user.username)}/ban`, { method: "PUT", body: form });
+        if (res.ok) {
+          showToast(nextBanned ? t("banned") : t("unbanned"));
+          loadUsers();
+          loadSites();
+        } else {
+          showToast(res.data.detail || t("banFailed"));
+        }
+      };
       row.querySelector(".delete-btn").onclick = async () => {
         if (!confirm(t("confirmDeleteUser", { name: user.username }))) return;
         const res = await api(`/api/users/${encodeURIComponent(user.username)}`, { method: "DELETE" });
