@@ -16,10 +16,16 @@ body {
   top: 0;
   left: 0;
   right: 0;
+  z-index: 50;
   display: flex;
   justify-content: flex-end;
+  align-items: center;
   padding: 20px 24px;
   font-size: 13px;
+  background: rgba(16, 24, 23, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(232, 239, 233, 0.06);
 }
 .nav a { color: #7d8f88; text-decoration: none; transition: color .15s; }
 .nav a:hover { color: #e8efe9; }
