@@ -166,7 +166,9 @@ h1 { font-size: clamp(38px, 6vw, 62px); line-height: 1.13; margin: 0 0 18px; let
 }
 .card-body { padding: 16px; }
 .card-title { font-weight: 700; font-size: 15px; margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card-url { font-size: 11px; color: var(--accent); font-family: ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 12px; }
+.card-url { font-size: 11px; color: var(--accent); font-family: ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 6px; }
+.site-id { display: inline-block; font-size: 10px; font-family: ui-monospace, monospace; color: var(--muted); background: rgba(124,140,255,0.12); border: 1px solid rgba(124,140,255,0.25); padding: 1px 6px; border-radius: 5px; cursor: pointer; margin-bottom: 12px; user-select: none; }
+.site-id:hover { color: var(--accent); border-color: var(--accent); }
 .card-meta { display: flex; gap: 12px; font-size: 11px; color: var(--muted); margin-bottom: 14px; }
 .card-actions { display: flex; gap: 8px; }
 .card-actions .btn { flex: 1; padding: 8px 10px; font-size: 12px; }
