@@ -118,6 +118,10 @@ html[data-theme="light"] .lang-menu-item:hover { background: rgba(24, 32, 58, 0.
 html[data-theme="light"] .lang-menu-item.active { background: rgba(85, 102, 238, 0.12); color: var(--accent); }
 
 /* ---------- 公开广场 gallery.css 独立配色覆盖 ---------- */
+html[data-theme="light"] .nav {
+  background: rgba(243, 245, 251, 0.92);
+  border-bottom-color: rgba(24, 32, 58, 0.08);
+}
 html[data-theme="light"] .nav a { color: #69728c; }
 html[data-theme="light"] .nav a:hover { color: var(--text); }
 html[data-theme="light"] .gallery-brand { color: var(--text); }
