@@ -201,11 +201,15 @@ function renderSites() {
   const grid = $("grid");
   grid.innerHTML = "";
   const searchEl = $("siteSearch");
-  const keyword = searchEl ? (searchEl.value || "").trim().toLowerCase() : "";
+  const raw = searchEl ? (searchEl.value || "").trim() : "";
+  const byId = raw.startsWith("#");
+  const keyword = raw.toLowerCase();
+  const idQuery = raw.slice(1).toLowerCase();
   const topicFilter = $("siteTopicFilter") ? $("siteTopicFilter").value : "";
   const sites = lastSites.filter((s) => {
     if (topicFilter && (s.topic || "other") !== topicFilter) return false;
-    if (!keyword) return true;
+    if (!raw) return true;
+    if (byId) return (s.id || "").toLowerCase().includes(idQuery);
     return (
       (s.name || "").toLowerCase().includes(keyword) ||
       (s.description || "").toLowerCase().includes(keyword) ||
@@ -232,6 +236,7 @@ function renderSites() {
       <div class="card-body">
         <div class="card-title" title="${escapeHtml(site.name)}">${escapeHtml(site.name)}${topicTag}${owner}${collabTag}</div>
         <div class="card-url" title="${url}">${url}</div>
+        <span class="site-id" title="${t("copyId")}">#${escapeHtml(site.id)}</span>
         <div class="card-meta">
           <span>${site.file_count} ${t("files")}</span><span>${formatSize(site.size)}</span>
           <span>${formatTime(site.created_at)}</span>
@@ -246,6 +251,15 @@ function renderSites() {
       </div>`;
     card.querySelector(".copy-card").onclick = async () => {
       try { await navigator.clipboard.writeText(url); } catch (_) { prompt(t("copyPrompt"), url); }
+    };
+    const idEl = card.querySelector(".site-id");
+    idEl.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(site.id);
+        const original = idEl.textContent;
+        idEl.textContent = t("copied");
+        setTimeout(() => (idEl.textContent = original), 1200);
+      } catch (_) {}
     };
     card.querySelector(".edit-card").onclick = () => openEditModal(site);
     const delBtn = card.querySelector(".delete-btn");

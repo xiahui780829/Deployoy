@@ -31,10 +31,14 @@ function topicLabel(topic) {
 
 function render() {
   list.innerHTML = "";
-  const keyword = (searchInput.value || "").trim().toLowerCase();
+  const raw = (searchInput.value || "").trim();
+  const byId = raw.startsWith("#");
+  const keyword = raw.toLowerCase();
+  const idQuery = raw.slice(1).toLowerCase();
   const filtered = sites.filter((s) => {
     if (activeTopic && (s.topic || "other") !== activeTopic) return false;
-    if (!keyword) return true;
+    if (!raw) return true;
+    if (byId) return (s.id || "").toLowerCase().includes(idQuery);
     return (
       s.name.toLowerCase().includes(keyword) ||
       s.description.toLowerCase().includes(keyword) ||
@@ -81,11 +85,26 @@ function render() {
     const desc = document.createElement("p");
     desc.textContent = descriptionOf(site);
 
+    const idLine = document.createElement("span");
+    idLine.className = "site-id";
+    idLine.textContent = "#" + site.id;
+    idLine.title = t("copyId");
+    idLine.addEventListener("click", async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      try {
+        await navigator.clipboard.writeText(site.id);
+        const original = idLine.textContent;
+        idLine.textContent = t("copied");
+        setTimeout(() => (idLine.textContent = original), 1200);
+      } catch (_) {}
+    });
+
     const go = document.createElement("span");
     go.className = "go";
     go.textContent = t("enter");
 
-    main.append(title, desc, go);
+    main.append(title, desc, idLine, go);
     card.appendChild(main);
     list.appendChild(card);
   });
