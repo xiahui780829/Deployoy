@@ -84,8 +84,34 @@ async function initUser() {
   loadSites();
   loadUsers();
   loadBrand();
+  loadRegistration();
   Topics.load();
 }
+
+// ---------- 注册设置 ----------
+async function loadRegistration() {
+  const { ok, data } = await api("/api/settings");
+  if (!ok) return;
+  $("allowRegistration").checked = !!data.allow_registration;
+}
+
+$("allowRegistration").addEventListener("change", async (event) => {
+  const msg = $("registrationMsg");
+  msg.textContent = "";
+  const value = event.target.checked;
+  const form = new FormData();
+  form.append("allow_registration", value ? "true" : "false");
+  const res = await api("/api/settings/registration", { method: "PUT", body: form });
+  if (res.ok) {
+    msg.className = "form-msg ok";
+    msg.textContent = value ? t("registrationEnabled") : t("registrationDisabled");
+    showToast(msg.textContent);
+  } else {
+    event.target.checked = !value;
+    msg.className = "form-msg err";
+    msg.textContent = res.data.detail || t("banFailed");
+  }
+});
 
 // ---------- 网站品牌设定 ----------
 function renderBrandPreview(title, logoUrl) {

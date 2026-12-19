@@ -30,6 +30,7 @@ INVITES_FILE = DATA_DIR / "invites.json"
 BRAND_FILE = DATA_DIR / "brand.json"
 BRAND_DIR = DATA_DIR / "brand"
 TOPICS_FILE = DATA_DIR / "topics.json"
+SETTINGS_FILE = DATA_DIR / "settings.json"
 DEFAULT_SITE_TITLE = "Deployly"
 
 for directory in (DEPLOY_DIR, STATIC_DIR, DATA_DIR, BRAND_DIR):
@@ -139,6 +140,16 @@ def brand_public():
         version = hashlib.md5((BRAND_DIR / logo_name).read_bytes()).hexdigest()[:10]
         logo_url = f"/api/brand/logo?v={version}"
     return {"site_title": cfg["site_title"], "logo_url": logo_url, "has_logo": bool(logo_url)}
+
+
+def load_settings():
+    """站点设置：allow_registration 默认为关闭。"""
+    cfg = load_json(SETTINGS_FILE, {}) or {}
+    return {"allow_registration": bool(cfg.get("allow_registration", False))}
+
+
+def save_settings(cfg):
+    save_json(SETTINGS_FILE, cfg)
 
 
 # ---------------------------------------------------------------------------
@@ -537,6 +548,58 @@ def create_user(
     )
     save_json(USERS_FILE, users)
     return {"username": username, "role": role}
+
+
+# ---------------------------------------------------------------------------
+# 自行注册（开关由管理员控制）
+# ---------------------------------------------------------------------------
+@app.get("/api/settings")
+def get_settings():
+    """公开设置：登录页据此判断是否显示注册入口。"""
+    return load_settings()
+
+
+@app.put("/api/settings/registration")
+def set_registration(
+    allow_registration: bool = Form(...),
+    admin=Depends(require_admin),
+):
+    """管理员开启/关闭自行注册。"""
+    cfg = load_settings()
+    cfg["allow_registration"] = bool(allow_registration)
+    save_settings(cfg)
+    return cfg
+
+
+@app.post("/api/register")
+def register(username: str = Form(...), password: str = Form(...)):
+    """自行注册：仅在开关打开时可用，新账号固定为普通用户。"""
+    if not load_settings()["allow_registration"]:
+        raise HTTPException(403, "当前未开放自行注册")
+
+    username = username.strip()
+    if not 1 <= len(username) <= 32:
+        raise HTTPException(400, "用户名长度需在 1-32 位之间")
+    if len(password) < 6:
+        raise HTTPException(400, "密码至少 6 位")
+
+    users = load_json(USERS_FILE, [])
+    if any(u["username"] == username for u in users):
+        raise HTTPException(400, "用户名已存在")
+
+    salt, digest = hash_password(password)
+    users.append(
+        {
+            "username": username,
+            "role": "user",
+            "salt": salt,
+            "password_hash": digest,
+            "created_at": datetime.now().isoformat(timespec="seconds"),
+            "banned": False,
+        }
+    )
+    save_json(USERS_FILE, users)
+    return {"username": username, "role": "user"}
 
 
 @app.put("/api/users/{username}")

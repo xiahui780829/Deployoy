@@ -46,6 +46,18 @@
       color: #6fc2a8; font-size: 12px; text-decoration: none;
     }
     .login-browse:hover { text-decoration: underline; }
+    .register-entry {
+      margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border);
+      text-align: center; color: var(--muted); font-size: 13px;
+    }
+    .link-btn {
+      background: none; border: 0; padding: 0; cursor: pointer;
+      color: #b9c2ff; font-size: 13px; font-weight: 600;
+    }
+    .link-btn:hover { text-decoration: underline; }
+    .register-form h2 { font-size: 22px; margin: 4px 0 20px; letter-spacing: -.5px; }
+    .register-form .link-btn { margin-top: 4px; align-self: center; }
+    [hidden] { display: none !important; }
   </style>
 </head>
 <body>
@@ -65,17 +77,29 @@
         <button class="lang-btn" data-i18n-toggle type="button">简体</button>
       </div>
       <h1 data-i18n="loginTitle">登录</h1>
-      <p data-i18n="loginDesc">只有登录后的用户才能上传和部署网站。本平台不开放自助注册。</p>
+      <p data-i18n="loginDesc">只有登录后的用户才能上传和部署网站。</p>
       <form id="loginForm">
         <input id="username" name="username" data-i18n-ph="username" placeholder="用户名" autocomplete="username" required />
         <input id="password" name="password" type="password" data-i18n-ph="password" placeholder="密码" autocomplete="current-password" required />
         <div class="error" id="loginError" hidden></div>
         <button class="btn" type="submit" data-i18n="loginBtn">登录</button>
       </form>
-      <div class="login-hint">
+      <div class="login-hint" id="loginHint">
         <span data-i18n="loginHint">账号由管理员创建。</span><br />
         <span data-i18n="needAccount">如需账号，请联系</span> <b data-i18n="admin">管理员</b>。
       </div>
+      <div class="register-entry" id="registerEntry" hidden>
+        <span data-i18n="noAccount">还没有账号？</span>
+        <button type="button" class="link-btn" id="showRegister" data-i18n="registerNow">立即注册</button>
+      </div>
+      <form id="registerForm" class="register-form" hidden>
+        <h2 data-i18n="registerTitle">注册账号</h2>
+        <input id="regUsername" name="username" data-i18n-ph="username" placeholder="用户名" autocomplete="username" maxlength="32" required />
+        <input id="regPassword" name="password" type="password" data-i18n-ph="password" placeholder="密码" autocomplete="new-password" required />
+        <div class="error" id="registerError" hidden></div>
+        <button class="btn" type="submit" data-i18n="registerBtn">注册</button>
+        <button type="button" class="link-btn" id="backToLogin" data-i18n="backToLogin">返回登录</button>
+      </form>
       <a class="login-browse" href="/explore" data-i18n="browsePublic">先逛逛公开项目 →</a>
     </div>
   </div>

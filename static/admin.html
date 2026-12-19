@@ -52,6 +52,26 @@
       </div>
     </section>
 
+    <section class="admin-panel" id="registrationPanel">
+      <div class="section-head">
+        <div>
+          <h2 data-i18n="registrationTitle">注册设置</h2>
+          <p data-i18n="registrationDesc">开启后，访客可在登录页自行注册账号（注册用户均为普通用户）。</p>
+        </div>
+      </div>
+      <div class="panel settings-panel">
+        <label class="setting-row">
+          <span class="setting-info">
+            <span class="setting-name" data-i18n="allowRegistration">允许自行注册</span>
+            <span class="setting-hint" data-i18n="allowRegistrationHint">关闭时账号仅能由管理员创建</span>
+          </span>
+          <input type="checkbox" id="allowRegistration" class="toggle-input" />
+          <span class="toggle" aria-hidden="true"></span>
+        </label>
+        <div class="form-msg" id="registrationMsg"></div>
+      </div>
+    </section>
+
     <section class="admin-panel" id="brandPanel">
       <div class="section-head">
         <div>
